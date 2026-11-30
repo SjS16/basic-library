@@ -347,7 +347,7 @@ function ShelfView({ groups }) {
             key={groupIndex}
             className="bg-gradient-to-b from-amber-50/70 to-white rounded-lg shadow px-3 sm:px-4 pt-4 border-b-[10px] border-[#8a6b45]"
           >
-            <div className="flex items-end gap-[3px] overflow-x-auto">
+            <div className="flex items-end gap-[3px]">
               {group.map((book) => {
                 const spine = spineFor(book);
                 return (
@@ -355,8 +355,8 @@ function ShelfView({ groups }) {
                     key={book.id}
                     to={`/books/${book.id}`}
                     title={`${book.title} — ${book.author} · ${book.library_name}${book.available ? "" : " · Checked out"}`}
-                    className={`relative overflow-hidden flex-shrink-0 rounded-t flex justify-center pt-2 shadow ${book.available ? "" : "opacity-70 saturate-[.35]"}`}
-                    style={{ backgroundColor: spine.color, width: spine.width, height: spine.height }}
+                    className={`relative overflow-hidden rounded-t flex justify-center pt-2 shadow ${book.available ? "" : "opacity-70 saturate-[.35]"}`}
+                    style={{ backgroundColor: spine.color, height: spine.height, flexGrow: spine.width, flexShrink: 1, flexBasis: spine.width, minWidth: 18, maxWidth: spine.width * 2.5 }}
                   >
                     <span
                       className="text-amber-50 font-serif text-[10px] tracking-wide whitespace-nowrap overflow-hidden"
