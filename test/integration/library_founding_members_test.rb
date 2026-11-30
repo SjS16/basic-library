@@ -40,6 +40,16 @@ class LibraryFoundingMembersTest < ActionDispatch::IntegrationTest
     assert_equal 2, library.borrowers.count
   end
 
+  test "seeding claims an unclaimed record with the account's email instead of duplicating it" do
+    account = User.create!(name: "Rising Star", email_address: "rising@example.com", password: "password")
+    library = BookLibrary.create!(name: "Rising Star's Library", owner: account)
+    unclaimed = Borrower.create!(name: "Steph", email: @app_owner.email_address, standing: 90, book_library: library)
+    library.seed_founding_members
+    assert_equal @app_owner, unclaimed.reload.user
+    assert_equal 2, library.borrowers.count
+    assert account.member_of?(library)
+  end
+
   test "founding records never move the app owner's primary record" do
     @app_owner.update!(borrower: borrowers(:excellent_borrower))
     account = User.create!(name: "Rising Star", email_address: "rising@example.com", password: "password")

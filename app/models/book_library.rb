@@ -41,6 +41,20 @@ class BookLibrary < ApplicationRecord
     return if account.nil?
     return if borrowers.exists?(user_id: account.id)
 
+    # The library may already hold a record for this person
+    # that no account has claimed yet (the librarian added
+    # them by email before they signed up, say). Claim that
+    # record instead of starting a second one: it carries
+    # whatever history they have here. This is the same
+    # email matching membership claiming uses elsewhere.
+    claimable = borrowers.where(user_id: nil)
+                         .where("LOWER(email) = ?", account.email_address.downcase)
+                         .first
+    if claimable
+      claimable.update!(user: account)
+      return
+    end
+
     borrowers.create!(
       name: account.name.presence || account.email_address.split("@").first,
       email: account.email_address,
