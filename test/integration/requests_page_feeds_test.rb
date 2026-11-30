@@ -60,4 +60,20 @@ class RequestsPageFeedsTest < ActionDispatch::IntegrationTest
     assert_includes body["borrow_requests"].map { |r| r["id"] }, sams_request.id
     assert_includes body["my_borrow_requests"].map { |r| r["id"] }, sams_request.id
   end
+
+  test "the feed carries each approved request's loan outcome" do
+    request = BorrowRequest.create!(borrower: borrowers(:excellent_borrower), book: books(:another_available_book))
+    sign_in_as(@owner)
+    post "/borrow_requests/#{request.id}/approve"
+    assert_response :success
+    get "/borrow_requests.json"
+    entry = JSON.parse(response.body)["borrow_requests"].find { |r| r["id"] == request.id }
+    assert entry["loan"], "an approved request should carry its loan"
+    assert_nil entry["loan"]["returned_at"]
+
+    Loan.find_by!(borrow_request_id: request.id).update!(returned_at: Time.current)
+    get "/borrow_requests.json"
+    entry = JSON.parse(response.body)["borrow_requests"].find { |r| r["id"] == request.id }
+    assert entry["loan"]["returned_at"].present?
+  end
 end

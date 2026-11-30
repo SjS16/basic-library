@@ -197,19 +197,47 @@ function ShowBorrower() {
     return `${days} days`;
   };
 
-  const requestStatusChip = (status) => {
+  // A request's story does not end at approval: once the
+  // book comes back, the request is finished business, and
+  // the card should say so instead of wearing "Approved"
+  // forever.
+  const requestState = (request) => {
+    if (request.status === "approved" && request.loan) {
+      return request.loan.returned_at ? "returned" : "out";
+    }
+    return request.status;
+  };
+
+  const requestStatusChip = (request) => {
+    const state = requestState(request);
     const styles = {
       pending: "bg-amber-100 text-amber-800",
+      out: "bg-green-100 text-green-800",
       approved: "bg-green-100 text-green-800",
+      returned: "bg-gray-100 text-gray-600",
       declined: "bg-red-100 text-red-800",
       cancelled: "bg-gray-100 text-gray-600",
     };
+    const labels = {
+      pending: "Pending",
+      out: "Out now",
+      approved: "Approved",
+      returned: "Returned",
+      declined: "Declined",
+      cancelled: "Cancelled",
+    };
     return (
-      <span className={`px-2 py-1 rounded text-xs font-semibold flex-shrink-0 capitalize ${styles[status] || styles.cancelled}`}>
-        {status}
+      <span className={`px-2 py-1 rounded text-xs font-semibold flex-shrink-0 ${styles[state] || styles.cancelled}`}>
+        {labels[state] || state}
       </span>
     );
   };
+
+  const stateRank = { pending: 0, out: 1, approved: 2, returned: 2, declined: 3, cancelled: 3 };
+  const sortedBorrowRequests = [...borrowRequests].sort(
+    (a, b) => (stateRank[requestState(a)] ?? 3) - (stateRank[requestState(b)] ?? 3)
+  );
+  const openRequestCount = borrowRequests.filter((r) => [ "pending", "out" ].includes(requestState(r))).length;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -381,14 +409,14 @@ function ShowBorrower() {
         {isOwner && (
           <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
             <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
-              Borrow Requests ({borrowRequests.length})
+              Borrow Requests ({openRequestCount === borrowRequests.length ? borrowRequests.length : `${openRequestCount} open`})
             </h2>
             {borrowRequests.length === 0 ? (
               <p className="text-sm sm:text-base text-gray-500 text-center py-6 sm:py-8">No requests yet</p>
             ) : (
               <div className="space-y-2">
-                {borrowRequests.map((request) => (
-                  <div key={request.id} className="flex items-center justify-between gap-2 p-3 border border-gray-200 rounded-lg">
+                {sortedBorrowRequests.map((request) => (
+                  <div key={request.id} className={`flex items-center justify-between gap-2 p-3 border border-gray-200 rounded-lg ${requestState(request) === "returned" ? "opacity-70" : ""}`}>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm sm:text-base font-medium truncate">
                         {request.book ? (
@@ -402,9 +430,11 @@ function ShowBorrower() {
                       <p className="text-xs text-gray-500">
                         Asked {new Date(request.created_at).toLocaleDateString()}
                         {request.status === "pending" && ` · waiting ${waitingLabel(request.created_at)}`}
+                        {requestState(request) === "out" && request.loan?.due_date && ` · due ${new Date(request.loan.due_date).toLocaleDateString()}`}
+                        {requestState(request) === "returned" && request.loan?.returned_at && ` · returned ${new Date(request.loan.returned_at).toLocaleDateString()}`}
                       </p>
                     </div>
-                    {requestStatusChip(request.status)}
+                    {requestStatusChip(request)}
                   </div>
                 ))}
                 {borrowRequests.some((r) => r.status === "pending") && (

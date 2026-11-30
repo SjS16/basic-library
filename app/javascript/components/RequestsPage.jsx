@@ -189,6 +189,8 @@ function RequestsPage() {
       accepted: { classes: "bg-green-100 text-green-900 border-green-900", label: "Approved" },
       declined: { classes: "bg-red-100 text-red-900 border-red-900", label: "Declined" },
       cancelled: { classes: "bg-gray-100 text-gray-700 border-gray-400", label: "Cancelled" },
+      out: { classes: "bg-green-100 text-green-900 border-green-900", label: "Out now" },
+      returned: { classes: "bg-gray-100 text-gray-700 border-gray-400", label: "Returned" },
     };
     const c = config[status] || config.pending;
     return (
@@ -196,6 +198,17 @@ function RequestsPage() {
         {c.label}
       </span>
     );
+  };
+
+  // Borrow requests follow their loan: an approval whose
+  // book is still out reads "Out now", and once the book
+  // is back the request is history, not a standing
+  // approval.
+  const borrowChip = (r) => {
+    if (r.status === "approved" && r.loan) {
+      return statusChip(r.loan.returned_at ? "returned" : "out");
+    }
+    return statusChip(r.status);
   };
 
   if (!currentUser || loading) {
@@ -424,7 +437,7 @@ function RequestsPage() {
                     {new Date(r.created_at).toLocaleDateString()}
                   </p>
                 </div>
-                {statusChip(r.status)}
+                {borrowChip(r)}
               </div>
             ))}
           </div>
@@ -481,7 +494,7 @@ function RequestsPage() {
                       {new Date(r.created_at).toLocaleDateString()}
                     </p>
                   </div>
-                  {statusChip(r.status)}
+                  {borrowChip(r)}
                 </div>
               ))}
             </div>

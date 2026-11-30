@@ -14,9 +14,9 @@ class BorrowRequestsController < ApplicationController
       format.html { render template: "home/index" }
       format.json do
         requests = if current_library_owner?
-                     BorrowRequest.joins(:book).where(books: { book_library_id: current_library.id }).includes(:borrower, :book).recent_first
+                     BorrowRequest.joins(:book).where(books: { book_library_id: current_library.id }).includes(:borrower, :book, :loan).recent_first
         elsif current_user
-                     BorrowRequest.where(borrower_id: current_user.member_record_ids).includes(:book).recent_first
+                     BorrowRequest.where(borrower_id: current_user.member_record_ids).includes(:book, :loan).recent_first
         else
                      BorrowRequest.none
         end
@@ -119,7 +119,7 @@ class BorrowRequestsController < ApplicationController
   def my_requests
     return BorrowRequest.none unless current_user
 
-    scope = BorrowRequest.where(borrower_id: current_user.member_record_ids).includes(:book).recent_first
+    scope = BorrowRequest.where(borrower_id: current_user.member_record_ids).includes(:book, :loan).recent_first
     if (owned = current_user.owned_library)
       scope = scope.joins(:book).where.not(books: { book_library_id: owned.id })
     end
@@ -130,7 +130,8 @@ class BorrowRequestsController < ApplicationController
     request.as_json(include: {
       borrower: { only: [ :id, :name ], methods: [ :overdue_books_count ] },
       book: { only: [ :id, :title, :author, :available, :in_library ],
-              include: { book_library: { only: [ :id, :name ] } } }
+              include: { book_library: { only: [ :id, :name ] } } },
+      loan: { only: [ :id, :due_date, :returned_at ] }
     })
   end
 end

@@ -1,6 +1,9 @@
 class BorrowRequest < ApplicationRecord
   belongs_to :borrower
   belongs_to :book
+  # The loan an approval created, if any. Lets a request's
+  # display state follow the book: out now, then returned.
+  has_one :loan
 
   # A member asks to borrow a book; the owner approves (which checks
   # the book out to them) or declines. Members can cancel while pending.
