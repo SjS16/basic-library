@@ -3,6 +3,11 @@ require "application_system_test_case"
 class BooksTest < ApplicationSystemTestCase
   setup do
     @book = books(:available_book)
+    # The catalogue only shows books from libraries the
+    # account belongs to, and the fixture account holds no
+    # member record anywhere. Link one, or the shelves are
+    # legitimately empty for this user.
+    borrowers(:excellent_borrower).update!(user: users(:one))
     sign_in_via_form(users(:one))
   end
 

@@ -55,6 +55,25 @@ function Social() {
     },
   ];
 
+  const network = data.network || {};
+  const communityTiles = [
+    { label: "Books in your network", value: network.total_books ?? 0 },
+    { label: "Available to borrow", value: network.available_books ?? 0 },
+    {
+      label: "You've borrowed",
+      value: stats.borrowed_count ?? 0,
+      sub: stats.currently_borrowed_count ? `${stats.currently_borrowed_count} still out` : null,
+    },
+    ...(stats.lent_count !== undefined
+      ? [{
+          label: "You've lent",
+          value: stats.lent_count,
+          sub: stats.currently_lent_count ? `${stats.currently_lent_count} still out` : null,
+        }]
+      : []),
+    { label: "Shared by your group", value: network.shared_loans ?? 0 },
+  ];
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
       <div className="mb-4 sm:mb-6">
@@ -74,6 +93,22 @@ function Social() {
           </div>
         ))}
       </div>
+
+      {/* Community dashboard */}
+      {data.network && (
+        <div className="bg-white rounded-lg shadow p-4 sm:p-6 mb-4 sm:mb-6">
+          <h2 className="text-xl sm:text-2xl font-bold mb-3">Your community</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-center">
+            {communityTiles.map((tile) => (
+              <div key={tile.label} className="bg-amber-50 border border-amber-100 rounded-lg p-3">
+                <p className="text-2xl sm:text-3xl font-bold text-amber-950">{tile.value}</p>
+                <p className="text-xs sm:text-sm text-gray-600 mt-1">{tile.label}</p>
+                {tile.sub && <p className="text-xs text-gray-400 mt-0.5">{tile.sub}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-4 sm:gap-6 items-start">
         <div className="lg:col-span-2 space-y-4 sm:space-y-6">

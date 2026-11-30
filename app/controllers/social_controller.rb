@@ -16,6 +16,7 @@ class SocialController < ApplicationController
 
         render json: {
           stats: stats_json,
+          network: network_json,
           recently_added: recently_added_json,
           friend_activity: friend_activity_json,
           reviews: reviews_json,
@@ -80,6 +81,20 @@ class SocialController < ApplicationController
       stats[:library_name] = library.name
     end
     stats
+  end
+
+  # The community dashboard: the shape of the viewer's whole
+  # network, meaning every library they can reach. Shared
+  # counts every lend that has ever happened on those
+  # shelves, by anyone.
+  def network_json
+    library_ids = accessible_libraries.select(:id)
+    books = Book.in_library.where(book_library_id: library_ids)
+    {
+      total_books: books.count,
+      available_books: books.where(available: true).count,
+      shared_loans: Loan.joins(:book).where(books: { book_library_id: library_ids }).count
+    }
   end
 
   # Member records inside the viewer's shared libraries,

@@ -111,4 +111,18 @@ class SocialTest < ActionDispatch::IntegrationTest
     assert_equal "Priya", want["member_name"]
     assert_equal 1, body["stats"]["lent_count"]
   end
+
+  test "network counts cover the viewer's libraries and no others" do
+    Book.create!(title: "Jules's Novel", author: "A Writer", in_library: true, available: true, book_library: @jules_library)
+    sign_in_as(@sam)
+    get "/social.json"
+    network = JSON.parse(response.body)["network"]
+    # Main's three fixture books plus Maya's two; Jules's
+    # library is not Sam's, so its book stays out.
+    assert_equal 5, network["total_books"]
+    # 1984 is out; the other four are on their shelves.
+    assert_equal 4, network["available_books"]
+    # The three fixture loans, all in Main.
+    assert_equal 3, network["shared_loans"]
+  end
 end
