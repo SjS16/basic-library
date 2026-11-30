@@ -5,10 +5,13 @@ import { getAuthHeaders } from "../utils/csrf";
 import { useOpenLibrarySearch } from "../hooks/useOpenLibrarySearch";
 import { fetchBookDetails } from "../utils/openLibraryApi";
 import SearchResults from "./books/SearchResults";
+import RecommendedInbox from "./recommendations/RecommendedInbox";
+import RecommendBookForm from "./recommendations/RecommendBookForm";
+import SentRecommendations from "./recommendations/SentRecommendations";
 
 function RequestsPage() {
   const currentUser = useCurrentUser();
-  const isOwner = !!currentUser?.owner;
+  const isOwner = !!currentUser?.current_library_owner;
   const isMember = !!currentUser?.borrower_id;
   const [requests, setRequests] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
@@ -167,6 +170,15 @@ function RequestsPage() {
     }
     setReqBusy(false);
     fetchAll();
+  };
+
+  // How long a pending request has been sitting, in plain
+  // words: "today", "1 day", "4 days".
+  const waitingLabel = (createdAt) => {
+    const days = Math.floor((Date.now() - new Date(createdAt).getTime()) / 86400000);
+    if (days <= 0) return "today";
+    if (days === 1) return "1 day";
+    return `${days} days`;
   };
 
   const statusChip = (status) => {
@@ -345,7 +357,7 @@ function RequestsPage() {
                         ·{" "}
                       </>
                     )}
-                    {new Date(r.created_at).toLocaleDateString()}
+                    {new Date(r.created_at).toLocaleDateString()} · waiting {waitingLabel(r.created_at)}
                   </p>
                   {isOwner && !r.book.available && (
                     <p className="text-sm text-amber-700 mt-1">
@@ -417,8 +429,9 @@ function RequestsPage() {
       )}
 
       {isMember && !isOwner && (
-        <div className="bg-white rounded shadow p-4 sm:p-6 mt-6 sm:mt-8">
-          <h2 className="text-xl sm:text-2xl font-bold mb-2">Request a book by title</h2>
+        <>
+        <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 mt-6 sm:mt-8">Request a book by title</h2>
+        <div className="bg-white rounded shadow p-4 sm:p-6">
           <p className="text-sm text-gray-600 mb-4">
             Know exactly what you want? Ask for it here. If the library has it, the request
             goes straight to the owner. If nobody has it yet, it lands on your Want to Read
@@ -472,6 +485,27 @@ function RequestsPage() {
               {reqBusy ? "Asking…" : "Request this book"}
             </button>
           </form>
+        </div>
+        </>
+      )}
+
+      {isMember && (
+        <div className="mt-6 sm:mt-8">
+          {/* Recommendations waiting on this member's decision. */}
+          <RecommendedInbox />
+
+          {/* Recommend a book to another member. */}
+          <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">Recommend a Book</h2>
+          <div className="bg-white rounded shadow p-4 sm:p-6 mb-6 sm:mb-8">
+            <p className="text-xs sm:text-sm text-gray-600 mb-3 sm:mb-4">
+              Think someone here would love a book? It can be any book Open Library knows, not
+              just one on these shelves. They decide whether it joins their list.
+            </p>
+            <RecommendBookForm />
+          </div>
+
+          {/* What this member has recommended, and what came of it. */}
+          <SentRecommendations />
         </div>
       )}
     </div>

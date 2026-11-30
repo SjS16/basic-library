@@ -54,6 +54,22 @@ Rails.application.routes.draw do
     end
   end
 
+  post "libraries/switch", to: "libraries#switch"
+
+  # Client-side routes: React Router owns these paths in the
+  # browser, but a refresh, a typed URL, or the library
+  # switcher's reload still asks Rails for the page. Serve the
+  # app shell (home#index) and let the router sort it out.
+  get "my-books", to: "home#index"
+  get "requests", to: "home#index"
+
+  # My Shelves: the app shell for HTML, the cross-library
+  # available-books payload for JSON.
+  get "shelves", to: "shelves#index"
+
+  # Manage my Library: a client-side page; Rails serves the shell.
+  get "manage", to: "home#index"
+
   get "invite_link", to: "invite_links#show"
   post "invite_link/regenerate", to: "invite_links#regenerate"
   post "invite_link/accept", to: "invite_links#accept"

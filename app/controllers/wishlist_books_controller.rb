@@ -8,14 +8,17 @@ class WishlistBooksController < ApplicationController
   # that title + author; otherwise creates it flagged in_library: false.
   def create
     attrs = wishlist_book_params
+    # Matching stays inside the libraries the member can access:
+    # a wish must never land on a copy in someone else's library.
+    scope = Book.where(book_library_id: current_user.accessible_libraries.select(:id))
     book = nil
     if attrs[:isbn].present?
-      book = Book.where(isbn: attrs[:isbn].to_s.strip).first
+      book = scope.where(isbn: attrs[:isbn].to_s.strip).first
     end
-    book ||= Book.where("lower(title) = :title AND lower(author) = :author",
+    book ||= scope.where("lower(title) = :title AND lower(author) = :author",
                       title: attrs[:title].to_s.strip.downcase,
                       author: attrs[:author].to_s.strip.downcase).first
-    book ||= Book.new(attrs.merge(in_library: false, available: false))
+    book ||= Book.new(attrs.merge(in_library: false, available: false, book_library: @borrower.book_library))
 
     if book.new_record? && !book.save
       return render json: { error: book.errors.full_messages.to_sentence }, status: :unprocessable_entity

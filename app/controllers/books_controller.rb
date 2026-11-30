@@ -1,6 +1,7 @@
 class BooksController < ApplicationController
   before_action :set_book, only: %i[ show edit update destroy ]
-  before_action :require_owner, only: %i[ new create edit update destroy export ]
+  before_action :require_current_library_owner, only: %i[ new create export ]
+  before_action :require_book_owner, only: %i[ edit update destroy ]
 
   # GET /books or /books.json
   def index
@@ -85,6 +86,9 @@ class BooksController < ApplicationController
                             title: book_params[:title].to_s.strip.downcase,
                             author: book_params[:author].to_s.strip.downcase).first
     @book = (existing && !existing.in_library?) ? existing : Book.new(book_params)
+    # A new book belongs to the library in play, the one its
+    # owner is managing right now.
+    @book.book_library = current_library if @book.new_record?
 
     saved = if @book.new_record?
               @book.save
@@ -128,8 +132,20 @@ class BooksController < ApplicationController
 
   private
     # Use callbacks to share common setup or constraints between actions.
+    # A book page only opens inside a library the account can reach:
+    # one it owns or belongs to, or the library currently in play
+    # (which is what lets a signed-in non-member browse the one
+    # public catalogue, exactly as before). A book from someone
+    # else's library answers 404, as if it were not there.
     def set_book
-      @book = Book.find(params[:id])
+      allowed_ids = accessible_libraries.ids | [ current_library.id ]
+      @book = Book.where(book_library_id: allowed_ids).find(params[:id])
+    end
+
+    # Editing a book requires owning the library the book
+    # belongs to, not just any library.
+    def require_book_owner
+      require_owner_of(@book.book_library)
     end
 
     # Only allow a list of trusted parameters through.

@@ -49,4 +49,22 @@ class UserTest < ActiveSupport::TestCase
     user = User.new(email_address: "eight@example.com", password: "12345678")
     assert user.valid?
   end
+
+  test "accessible_libraries combines the owned library and the member record's library" do
+    user = users(:one)
+    user.update!(borrower: borrowers(:excellent_borrower))
+    owned = BookLibrary.create!(name: "Owned Library", owner: user)
+
+    assert_equal [ book_libraries(:main).id, owned.id ].sort, user.accessible_libraries.map(&:id).sort
+    assert user.owns?(owned)
+    assert user.member_of?(book_libraries(:main))
+    assert_not user.owns?(book_libraries(:main))
+    assert_not user.member_of?(owned)
+  end
+
+  test "an account with no library ties can access nothing" do
+    assert_empty users(:one).accessible_libraries
+    assert_not users(:one).owns?(book_libraries(:main))
+    assert_not users(:one).member_of?(book_libraries(:main))
+  end
 end

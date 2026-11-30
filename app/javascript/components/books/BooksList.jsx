@@ -39,7 +39,7 @@ function BooksList() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentUser = useCurrentUser();
-  const isOwner = !!currentUser?.owner;
+  const isOwner = !!currentUser?.current_library_owner;
   const [allBooks, setAllBooks] = useState([]);
   const [filteredBooks, setFilteredBooks] = useState([]);
   // The list view (search, filter, sort, page) is remembered in
@@ -183,7 +183,7 @@ function BooksList() {
       <div className="mb-6 sm:mb-8">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-2">{isOwner ? "My Library" : "Available Books"}</h1>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-2">{isOwner ? "Catalogue" : "Available Books"}</h1>
             <p className="text-sm sm:text-base text-gray-600">{isOwner ? "Manage and explore your book collection" : "Every book on the shelves, out or in. Request anything you'd like to borrow."}</p>
           </div>
           {isOwner && (
@@ -237,26 +237,6 @@ function BooksList() {
               </button>
             </div>
           )}
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
-          <div className="bg-white rounded-lg shadow p-4 sm:p-5 border-l-4 border-blue-500">
-            <p className="text-xs sm:text-sm text-gray-600 mb-1">Total Books</p>
-            <p className="text-2xl sm:text-3xl font-bold text-gray-900">{allBooks.length}</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-4 sm:p-5 border-l-4 border-green-500">
-            <p className="text-xs sm:text-sm text-gray-600 mb-1">Available</p>
-            <p className="text-2xl sm:text-3xl font-bold text-green-600">
-              {allBooks.filter(b => b.available).length}
-            </p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-4 sm:p-5 border-l-4 border-red-500">
-            <p className="text-xs sm:text-sm text-gray-600 mb-1">Checked Out</p>
-            <p className="text-2xl sm:text-3xl font-bold text-red-600">
-              {allBooks.filter(b => !b.available).length}
-            </p>
-          </div>
         </div>
 
         {/* Search and Filters */}

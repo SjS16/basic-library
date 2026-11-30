@@ -24,7 +24,7 @@ function RecommendBookForm({ fixedBook = null }) {
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
-    fetch("/recommendations/recipients.json")
+    fetch(fixedBook ? `/recommendations/recipients.json?book_id=${fixedBook.id}` : "/recommendations/recipients.json")
       .then((res) => (res.ok ? res.json() : { recipients: [] }))
       .then((data) => setRecipients(data.recipients || []))
       .catch(() => {})

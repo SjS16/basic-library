@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_000014) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
   create_table "book_libraries", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", default: "My Library", null: false
@@ -67,6 +67,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_000014) do
     t.index ["token"], name: "index_invite_links_on_token", unique: true
   end
 
+  create_table "libraries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", default: "My Library", null: false
+    t.integer "owner_id"
+    t.datetime "updated_at", null: false
+    t.index ["owner_id"], name: "index_libraries_on_owner_id"
+  end
+
   create_table "loans", force: :cascade do |t|
     t.integer "book_id", null: false
     t.integer "borrower_id", null: false
@@ -121,9 +129,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_000014) do
     t.integer "rating"
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.integer "user_id"
     t.index ["book_id"], name: "index_reading_statuses_on_book_id"
     t.index ["borrower_id", "book_id"], name: "index_reading_statuses_on_borrower_id_and_book_id", unique: true
     t.index ["borrower_id"], name: "index_reading_statuses_on_borrower_id"
+    t.index ["user_id"], name: "index_reading_statuses_on_user_id"
   end
 
   create_table "recommendations", force: :cascade do |t|
@@ -177,6 +187,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_000014) do
   add_foreign_key "borrow_requests", "books"
   add_foreign_key "borrow_requests", "borrowers"
   add_foreign_key "borrowers", "book_libraries"
+  add_foreign_key "libraries", "users", column: "owner_id"
   add_foreign_key "loans", "books"
   add_foreign_key "loans", "borrowers"
   add_foreign_key "membership_invites", "users"
@@ -186,6 +197,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_000014) do
   add_foreign_key "notifications", "users"
   add_foreign_key "reading_statuses", "books"
   add_foreign_key "reading_statuses", "borrowers"
+  add_foreign_key "reading_statuses", "users"
   add_foreign_key "recommendations", "books"
   add_foreign_key "recommendations", "borrowers", column: "recipient_id"
   add_foreign_key "recommendations", "borrowers", column: "recommender_id"

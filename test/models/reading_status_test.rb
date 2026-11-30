@@ -76,4 +76,81 @@ class ReadingStatusTest < ActiveSupport::TestCase
     assert want_to_read_count >= 0
     assert read_count >= 0
   end
+
+  test "a new entry is stamped with the member's account" do
+    users(:one).update!(borrower: borrowers(:excellent_borrower))
+
+    status = ReadingStatus.create!(
+      borrower: borrowers(:excellent_borrower),
+      book: books(:checked_out_book),
+      status: :read
+    )
+
+    assert_equal users(:one), status.user
+    assert_includes users(:one).reading_statuses, status
+  end
+
+  test "an entry for a member with no account stays unclaimed" do
+    status = ReadingStatus.create!(
+      borrower: borrowers(:good_borrower),
+      book: books(:another_available_book),
+      status: :read
+    )
+
+    assert_nil status.user
+  end
+
+  test "accessible copies reach the account's other libraries but not strangers'" do
+    users(:one).update!(borrower: borrowers(:excellent_borrower))
+    second = BookLibrary.create!(name: "Second Library", owner: users(:one))
+    stranger = BookLibrary.create!(name: "Stranger's Library")
+    Book.create!(title: "Dune", author: "Frank Herbert", in_library: true, available: true, book_library: second)
+    Book.create!(title: "Dune", author: "Frank Herbert", in_library: true, available: true, book_library: stranger)
+    wish = Book.create!(title: "Dune", author: "Frank Herbert", in_library: false, available: false, book_library: book_libraries(:main))
+
+    status = ReadingStatus.create!(borrower: borrowers(:excellent_borrower), book: wish, status: :want_to_read)
+
+    copies = status.accessible_copies
+    assert_equal [ "Second Library" ], copies.map { |c| c[:library_name] }
+    assert_equal [ true ], copies.map { |c| c[:available] }
+  end
+
+  test "an unclaimed entry resolves copies against its own library only" do
+    status = reading_statuses(:want_to_read)
+    assert_nil status.user
+
+    copies = status.accessible_copies
+    assert_equal [ books(:available_book).id ], copies.map { |c| c[:book_id] }
+    assert_equal [ "Steph's Library" ], copies.map { |c| c[:library_name] }
+  end
+
+  test "accessible copies put an available copy ahead of a checked-out one" do
+    users(:one).update!(borrower: borrowers(:excellent_borrower))
+    second = BookLibrary.create!(name: "Second Library", owner: users(:one))
+    Book.create!(title: "Dune", author: "Frank Herbert", in_library: true, available: false, book_library: second)
+    own = Book.create!(title: "Dune", author: "Frank Herbert", in_library: true, available: true, book_library: book_libraries(:main))
+    status = ReadingStatus.create!(borrower: borrowers(:excellent_borrower), book: own, status: :want_to_read)
+
+    assert_equal [ "Steph's Library", "Second Library" ], status.accessible_copies.map { |c| c[:library_name] }
+  end
+
+  test "accessible copies match on ISBN even when the author is spelled differently" do
+    users(:one).update!(borrower: borrowers(:excellent_borrower))
+    second = BookLibrary.create!(name: "Second Library", owner: users(:one))
+    Book.create!(title: "Dune", author: "F. Herbert", isbn: "9780441172719", in_library: true, available: true, book_library: second)
+    wish = Book.create!(title: "Dune", author: "Frank Herbert", isbn: "9780441172719", in_library: false, available: false, book_library: book_libraries(:main))
+    status = ReadingStatus.create!(borrower: borrowers(:excellent_borrower), book: wish, status: :want_to_read)
+
+    assert_equal [ "Second Library" ], status.accessible_copies.map { |c| c[:library_name] }
+  end
+
+  test "a wish in another accessible library does not count as a copy" do
+    users(:one).update!(borrower: borrowers(:excellent_borrower))
+    second = BookLibrary.create!(name: "Second Library", owner: users(:one))
+    Book.create!(title: "Dune", author: "Frank Herbert", in_library: false, available: false, book_library: second)
+    wish = Book.create!(title: "Dune", author: "Frank Herbert", in_library: false, available: false, book_library: book_libraries(:main))
+    status = ReadingStatus.create!(borrower: borrowers(:excellent_borrower), book: wish, status: :want_to_read)
+
+    assert_empty status.accessible_copies
+  end
 end

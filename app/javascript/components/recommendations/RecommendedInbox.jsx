@@ -65,13 +65,13 @@ function RecommendedInbox({ onAccepted }) {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 mb-4 sm:mb-6">
+    <div className="mb-6 sm:mb-8">
       <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
         💌 Recommended for You ({recommendations.length})
       </h2>
-      <div className="space-y-2 sm:space-y-3">
+      <div className="space-y-3 sm:space-y-4">
         {recommendations.map((r) => (
-          <div key={r.id} className="p-3 sm:p-4 border border-gray-200 rounded-lg">
+          <div key={r.id} className="bg-white rounded shadow p-4 sm:p-6">
             <div className="flex items-start justify-between gap-2 sm:gap-3">
               <div className="min-w-0 flex-1">
                 <h3 className="text-sm sm:text-base font-bold text-gray-900 truncate">

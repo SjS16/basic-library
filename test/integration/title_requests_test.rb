@@ -43,6 +43,21 @@ class TitleRequestsTest < ActionDispatch::IntegrationTest
     assert_equal "want_to_read", status.status
   end
 
+  test "requesting a book only a foreign library owns lands as a wish, not a borrow request" do
+    other = BookLibrary.create!(name: "Someone Else's Library")
+    Book.create!(title: "Dune", author: "Frank Herbert", in_library: true, available: true, book_library: other)
+    sign_in_as(@member)
+
+    assert_no_difference "BorrowRequest.count" do
+      post "/borrowers/#{@borrower.id}/title_requests.json",
+           params: { book: { title: "Dune", author: "Frank Herbert" } },
+           as: :json
+    end
+
+    assert_response :created
+    assert_equal "wishlisted", response.parsed_body["outcome"]
+  end
+
   test "cannot request for someone else" do
     sign_in_as(@member)
 

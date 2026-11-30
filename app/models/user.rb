@@ -4,6 +4,7 @@ class User < ApplicationRecord
   has_many :membership_requests, dependent: :destroy
   has_many :membership_invites, dependent: :destroy
   has_many :notifications, dependent: :destroy
+  has_many :reading_statuses, dependent: :destroy
   has_one :owned_library, class_name: "BookLibrary", foreign_key: :owner_id, dependent: :nullify
   belongs_to :borrower, optional: true
 
@@ -31,6 +32,23 @@ class User < ApplicationRecord
     update!(borrower: record)
     Notification.member_joined!(record) if notify_owner
     record
+  end
+
+  # Every library this account can see: the one it owns, plus the
+  # one its member record belongs to. Phase 2 of multi-library:
+  # access is resolved from ownership and membership, never just
+  # assumed from there being one library in the world.
+  def accessible_libraries
+    ids = [ owned_library&.id, borrower&.book_library_id ].compact.uniq
+    BookLibrary.where(id: ids)
+  end
+
+  def owns?(library)
+    library.present? && owned_library&.id == library.id
+  end
+
+  def member_of?(library)
+    library.present? && borrower&.book_library_id == library.id
   end
 
   private

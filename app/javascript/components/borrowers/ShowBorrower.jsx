@@ -16,7 +16,7 @@ function ShowBorrower() {
   const navigate = useNavigate();
   const { id } = useParams();
   const currentUser = useCurrentUser();
-  const isOwner = !!currentUser?.owner;
+  const isOwner = !!currentUser?.current_library_owner;
   const viewerIsSelf = !!currentUser?.borrower_id && currentUser.borrower_id === Number(id);
 
   const fetchBorrowerData = () => {
@@ -147,6 +147,15 @@ function ShowBorrower() {
     (rs) => rs.status === "want_to_read" && rs.book?.in_library && !rs.book?.available
   );
 
+  // How long a request has been sitting, in plain words:
+  // "today", "1 day", "4 days".
+  const waitingLabel = (createdAt) => {
+    const days = Math.floor((Date.now() - new Date(createdAt).getTime()) / 86400000);
+    if (days <= 0) return "today";
+    if (days === 1) return "1 day";
+    return `${days} days`;
+  };
+
   const requestStatusChip = (status) => {
     const styles = {
       pending: "bg-amber-100 text-amber-800",
@@ -169,7 +178,7 @@ function ShowBorrower() {
           onClick={() => navigate(isOwner ? "/borrowers" : "/books")}
           className="text-sm sm:text-base text-blue-600 hover:text-blue-800 mb-3 sm:mb-4 inline-flex items-center gap-2"
         >
-          {isOwner ? "← Back to Borrowers" : "← Back to Books"}
+          {isOwner ? "← Back to Members" : "← Back to Books"}
         </button>
         
         <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 lg:p-8">
@@ -181,6 +190,11 @@ function ShowBorrower() {
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 mb-1 sm:mb-2 truncate">{borrower.name}</h1>
                 {borrower.email && <p className="text-sm sm:text-base text-gray-600 truncate">{borrower.email}</p>}
+                {borrower.created_at && (
+                  <p className="text-xs sm:text-sm text-gray-500">
+                    Member since {new Date(borrower.created_at).toLocaleDateString()}
+                  </p>
+                )}
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 mt-2 sm:mt-3">
                   <span className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-sm sm:text-base lg:text-lg font-bold ${classes.bg} ${classes.text} inline-block`}>
                     Standing: {borrower.standing}/100
@@ -321,6 +335,7 @@ function ShowBorrower() {
                       </p>
                       <p className="text-xs text-gray-500">
                         Asked {new Date(request.created_at).toLocaleDateString()}
+                        {request.status === "pending" && ` · waiting ${waitingLabel(request.created_at)}`}
                       </p>
                     </div>
                     {requestStatusChip(request.status)}

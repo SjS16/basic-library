@@ -7,7 +7,7 @@ function EditBorrower() {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const pageHeading = id ? "Edit Borrower" : "Add New Borrower";
+  const pageHeading = id ? "Edit Member" : "Add New Member";
 
   useEffect(() => {
     if (id) {
@@ -29,7 +29,7 @@ function EditBorrower() {
     })
       .then((res) => res.json())
       .then(() => {
-        alert(`Borrower ${borrower.id ? "updated" : "created"} successfully!`);
+        alert(`Member ${borrower.id ? "updated" : "created"} successfully!`);
         navigate("/borrowers");
       })
       .catch((err) => console.error("Error saving borrower:", err));
@@ -50,7 +50,7 @@ function EditBorrower() {
               value={borrower.name || ""}
               onChange={(e) => setBorrower({ ...borrower, name: e.target.value })}
               className="w-full px-3 sm:px-4 py-2 text-sm sm:text-base border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="Enter borrower's name"
+              placeholder="Enter member's name"
               required
             />
           </div>
@@ -90,7 +90,7 @@ function EditBorrower() {
           )}
 
           <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 sm:p-4">
-            <h3 className="text-sm sm:text-base font-semibold text-blue-900 mb-2">Borrower Guidelines</h3>
+            <h3 className="text-sm sm:text-base font-semibold text-blue-900 mb-2">Member Guidelines</h3>
             <ul className="text-xs sm:text-sm text-blue-800 space-y-1">
               <li>• Maximum 5 books at a time</li>
               <li>• Default loan period: 2 weeks</li>
@@ -112,7 +112,7 @@ function EditBorrower() {
             onClick={saveBorrower}
             disabled={!borrower.name}
           >
-            {id ? "Update" : "Create"} Borrower
+            {id ? "Update" : "Create"} Member
           </button>
         </div>
       </div>

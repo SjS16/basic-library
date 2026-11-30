@@ -288,7 +288,7 @@ function Home() {
       .catch(() => setBooks([]));
   }, []);
 
-  const isOwner = !!currentUser?.owner;
+  const isOwner = !!currentUser?.current_library_owner;
   const isMember = !!currentUser?.borrower_id;
 
   return (

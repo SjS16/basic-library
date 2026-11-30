@@ -2,9 +2,6 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import ReadingList from "./borrowers/ReadingList";
-import RecommendedInbox from "./recommendations/RecommendedInbox";
-import RecommendBookForm from "./recommendations/RecommendBookForm";
-import SentRecommendations from "./recommendations/SentRecommendations";
 
 // A member's personal page: what they have checked out, then their
 // reading lists. Shelves in the order a member thinks about them.
@@ -58,7 +55,7 @@ function MyBooks() {
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
       <div className="mb-4 sm:mb-6">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-amber-950">My Books</h1>
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold text-amber-950">My Nightstand</h1>
         <p className="text-sm sm:text-base text-gray-600 mt-1">
           What you have, what you want, and what you've read.
         </p>
@@ -111,9 +108,6 @@ function MyBooks() {
         )}
       </div>
 
-      {/* Recommendations waiting on a decision. */}
-      <RecommendedInbox onAccepted={fetchData} />
-
       {/* The reading lists: want to read, currently reading, read. */}
       <ReadingList
         borrowerId={borrowerId}
@@ -126,18 +120,6 @@ function MyBooks() {
         viewerIsSelf={true}
       />
 
-      {/* Recommend a book to another member. */}
-      <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 mt-4 sm:mt-6">
-        <h2 className="text-xl sm:text-2xl font-bold mb-1 sm:mb-2">Recommend a Book</h2>
-        <p className="text-xs sm:text-sm text-gray-600 mb-3 sm:mb-4">
-          Think someone here would love a book? It can be any book Open Library knows, not
-          just one on these shelves. They decide whether it joins their list.
-        </p>
-        <RecommendBookForm />
-      </div>
-
-      {/* What you have recommended, and what came of it. */}
-      <SentRecommendations />
     </div>
   );
 }

@@ -20,7 +20,7 @@ class TitleRequestsController < ApplicationController
       return render json: { error: "A title and an author are both needed." }, status: :unprocessable_entity
     end
 
-    book = find_book(Book.in_library, isbn, title, author)
+    book = find_book(Book.in_library.where(book_library_id: accessible_libraries.select(:id)), isbn, title, author)
     return request_the_book(borrower, book) if book
 
     wish_for_the_book(borrower, title, author, isbn)
@@ -51,8 +51,8 @@ class TitleRequestsController < ApplicationController
   end
 
   def wish_for_the_book(borrower, title, author, isbn)
-    book = find_book(Book.all, isbn, title, author)
-    book ||= Book.new(title: title, author: author, isbn: isbn.presence, in_library: false, available: false)
+    book = find_book(Book.where(book_library_id: accessible_libraries.select(:id)), isbn, title, author)
+    book ||= Book.new(title: title, author: author, isbn: isbn.presence, in_library: false, available: false, book_library: borrower.book_library)
     unless book.save
       return render json: { error: book.errors.full_messages.to_sentence }, status: :unprocessable_entity
     end

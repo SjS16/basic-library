@@ -188,7 +188,7 @@ function Profile() {
       {currentUser && !currentUser.borrower_id && (
         <div className="bg-white rounded shadow p-6 mb-6">
           <h2 className="text-2xl font-bold mb-4">Library membership</h2>
-          {currentUser.owner ? (
+          {currentUser.current_library_owner ? (
             <>
               <p className="text-gray-700">
                 You're the owner of this library, and your account doesn't have a member

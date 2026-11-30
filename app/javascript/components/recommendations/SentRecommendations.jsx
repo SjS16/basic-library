@@ -40,13 +40,13 @@ function SentRecommendations() {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 mt-4 sm:mt-6">
+    <div>
       <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
         Recommendations You've Sent ({sent.length})
       </h2>
-      <div className="space-y-2">
+      <div className="space-y-2 sm:space-y-3">
         {sent.map((r) => (
-          <div key={r.id} className="flex items-start justify-between gap-2 sm:gap-3 p-3 border border-gray-200 rounded-lg">
+          <div key={r.id} className="flex items-start justify-between gap-2 sm:gap-3 bg-white rounded shadow p-3 sm:p-4">
             <div className="min-w-0 flex-1">
               <h3 className="text-sm sm:text-base font-medium truncate">
                 {r.book.in_library ? (

@@ -8,6 +8,7 @@ class Borrower < ApplicationRecord
   has_many :books_to_read, -> { where(reading_statuses: { status: 0 }) }, through: :reading_statuses, source: :book
   has_many :books_reading, -> { where(reading_statuses: { status: 1 }) }, through: :reading_statuses, source: :book
   has_many :books_read, -> { where(reading_statuses: { status: 2 }) }, through: :reading_statuses, source: :book
+  has_one :user, foreign_key: :borrower_id
   belongs_to :book_library, optional: true
 
   before_validation :assign_book_library, on: :create

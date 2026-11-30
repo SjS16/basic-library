@@ -207,9 +207,33 @@ function ReadingList({ borrowerId, borrowerName, readingStatuses = [], allBooks 
   const tbrCount = groupedReadingStatuses.want_to_read.length;
   const tbrFull = tbrCount >= TBR_LIMIT;
 
-  // Whether the library owns a book on the want-to-read list, and
-  // whether it can go out the door right now.
-  const libraryChip = (book) => {
+  // The best copy of a listed title across every library the
+  // account can reach: an available copy beats a checked-out one.
+  const bestCopyFor = (rs) => (rs.accessible_copies || [])[0] || null;
+
+  // Whether a book on the want-to-read list sits on a shelf the
+  // account can reach, and whether it can go out the door right
+  // now. When a copy is reachable, the chip names its library.
+  const libraryChip = (rs) => {
+    const best = bestCopyFor(rs);
+    if (best) {
+      if (best.available) {
+        return (
+          <Link
+            to={`/books/${best.book_id}`}
+            className="px-2 py-1 rounded text-xs font-semibold bg-green-100 text-green-800 flex-shrink-0 hover:underline"
+          >
+            In {best.library_name} · Available
+          </Link>
+        );
+      }
+      return (
+        <span className="px-2 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-800 flex-shrink-0">
+          In {best.library_name} · Checked out
+        </span>
+      );
+    }
+    const book = rs.book;
     if (!book.in_library) {
       return (
         <span className="px-2 py-1 rounded text-xs font-semibold bg-gray-100 text-gray-600 flex-shrink-0">
@@ -392,6 +416,10 @@ function ReadingList({ borrowerId, borrowerName, readingStatuses = [], allBooks 
                             <Link to={`/books/${rs.book.id}`} className="hover:text-amber-800 hover:underline">
                               {rs.book.title}
                             </Link>
+                          ) : bestCopyFor(rs) ? (
+                            <Link to={`/books/${bestCopyFor(rs).book_id}`} className="hover:text-amber-800 hover:underline">
+                              {rs.book.title}
+                            </Link>
                           ) : (
                             rs.book.title
                           )}
@@ -406,7 +434,7 @@ function ReadingList({ borrowerId, borrowerName, readingStatuses = [], allBooks 
                           </p>
                         )}
                       </div>
-                      {statusOpt.value === "want_to_read" && libraryChip(rs.book)}
+                      {statusOpt.value === "want_to_read" && libraryChip(rs)}
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {statusOpt.value === "read" && renderStars(rs)}

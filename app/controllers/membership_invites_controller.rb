@@ -1,6 +1,6 @@
 class MembershipInvitesController < ApplicationController
   before_action :set_invite, only: [ :accept, :decline ]
-  before_action :require_owner, only: [ :create ]
+  before_action :require_current_library_owner, only: [ :create ]
 
   # GET /membership_invites — HTML loads the React app; JSON feeds it.
   # The owner sees the invites they have sent; an account sees the
@@ -9,7 +9,7 @@ class MembershipInvitesController < ApplicationController
     respond_to do |format|
       format.html { render template: "home/index" }
       format.json do
-        invites = if owner?
+        invites = if current_library_owner?
                     MembershipInvite.includes(:user).recent_first
         else
                     current_user.membership_invites.recent_first

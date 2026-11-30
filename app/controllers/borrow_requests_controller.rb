@@ -1,16 +1,16 @@
 class BorrowRequestsController < ApplicationController
   before_action :set_borrow_request, only: [ :approve, :decline, :cancel ]
-  before_action :require_owner, only: [ :approve, :decline ]
+  before_action :require_request_library_owner, only: [ :approve, :decline ]
 
   # GET /borrow_requests — HTML loads the React app; JSON feeds it.
-  # The owner sees every request (this is their notification queue);
-  # a member sees only their own.
+  # The owner of the library in play sees its requests (this is
+  # their notification queue); a member sees only their own.
   def index
     respond_to do |format|
       format.html { render template: "home/index" }
       format.json do
-        requests = if owner?
-                     BorrowRequest.includes(:borrower, :book).recent_first
+        requests = if current_library_owner?
+                     BorrowRequest.joins(:book).where(books: { book_library_id: current_library.id }).includes(:borrower, :book).recent_first
         elsif current_user&.borrower
                      current_user.borrower.borrow_requests.includes(:book).recent_first
         else
@@ -74,7 +74,7 @@ class BorrowRequestsController < ApplicationController
 
   # POST /borrow_requests/:id/cancel — the requesting member (or owner).
   def cancel
-    unless owner? || current_user&.borrower == @borrow_request.borrower
+    unless current_user&.owns?(@borrow_request.book.book_library) || current_user&.borrower == @borrow_request.borrower
       return render json: { error: "You can only cancel your own requests." }, status: :forbidden
     end
     unless @borrow_request.pending?
@@ -89,6 +89,13 @@ class BorrowRequestsController < ApplicationController
 
   def set_borrow_request
     @borrow_request = BorrowRequest.find(params[:id])
+  end
+
+  # Approving or declining lends someone else's property, so
+  # it requires owning the library the requested book
+  # belongs to.
+  def require_request_library_owner
+    require_owner_of(@borrow_request.book.book_library)
   end
 
   def borrow_request_params

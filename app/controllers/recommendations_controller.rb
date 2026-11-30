@@ -36,13 +36,23 @@ class RecommendationsController < ApplicationController
       return render json: { error: "Your account is not linked to a member record." }, status: :forbidden
     end
 
-    others = Borrower.where.not(id: borrower.id).order(:name)
+    # Fellow members of the recommender's own library only: a
+    # library's membership is not visible outside it.
+    others = Borrower.where(book_library_id: borrower.book_library_id).where.not(id: borrower.id).order(:name)
+    # When the book is known (the book-page door passes its id),
+    # the book's owner leaves the list: there is no sense
+    # recommending a book to the person who already owns it.
+    if params[:book_id].present?
+      book = borrower.book_library.books.find_by(id: params[:book_id])
+      owner_borrower = book.book_library.owner&.borrower if book&.in_library?
+      others = others.where.not(id: owner_borrower.id) if owner_borrower
+    end
     render json: { recipients: others.map { |b| { id: b.id, name: b.name } } }
   end
 
   # POST /recommendations.json — a member recommends a book to
   # another member. The book is a title, not a copy: it is matched
-  # against the whole collection (ISBN first, then title + author)
+  # within the recommender's libraries (ISBN first, then title + author)
   # and created as a wishlist record when nobody owns it yet, so
   # accepting it later plugs into the usual wish machinery.
   def create
@@ -58,10 +68,20 @@ class RecommendationsController < ApplicationController
     if recipient == recommender
       return render json: { error: "You cannot recommend a book to yourself." }, status: :unprocessable_entity
     end
+    if recipient.book_library_id != recommender.book_library_id
+      return render json: { error: "You can only recommend books to members of your own library." }, status: :unprocessable_entity
+    end
 
     book = resolve_book
     unless book
       return render json: { error: @resolve_error || "That book could not be found." }, status: :unprocessable_entity
+    end
+
+    # A book the library owns belongs to the library's owner;
+    # recommending it to them would recommend them their own
+    # book. A wishlist title nobody owns yet is fair game.
+    if book.in_library? && book.book_library&.owner&.borrower == recipient
+      return render json: { error: "#{recipient.name} owns this book; it is already theirs." }, status: :unprocessable_entity
     end
 
     if recipient.reading_statuses.exists?(book_id: book.id)
@@ -135,7 +155,7 @@ class RecommendationsController < ApplicationController
   # Open Library. Matching mirrors the title-request flow.
   def resolve_book
     if params.dig(:book, :id).present?
-      book = Book.find_by(id: params.dig(:book, :id))
+      book = book_scope.find_by(id: params.dig(:book, :id))
       @resolve_error = "That book could not be found." unless book
       return book
     end
@@ -153,7 +173,8 @@ class RecommendationsController < ApplicationController
 
     book = Book.new(title: title, author: author, isbn: isbn.presence,
                     cover_url: params.dig(:book, :cover_url).to_s.strip.presence,
-                    in_library: false, available: false)
+                    in_library: false, available: false,
+                    book_library: current_user&.borrower&.book_library)
     unless book.save
       @resolve_error = book.errors.full_messages.to_sentence
       return nil
@@ -161,12 +182,19 @@ class RecommendationsController < ApplicationController
     book
   end
 
+  # Title matching stays inside the libraries the recommender
+  # can access: a recommendation must never anchor to a copy in
+  # someone else's library.
+  def book_scope
+    Book.where(book_library_id: current_user.accessible_libraries.select(:id))
+  end
+
   def find_book(isbn, title, author)
     if isbn.present?
-      match = Book.where(isbn: isbn).first
+      match = book_scope.where(isbn: isbn).first
       return match if match
     end
-    Book.where("lower(title) = :t AND lower(author) = :a", t: title.downcase, a: author.downcase).first
+    book_scope.where("lower(title) = :t AND lower(author) = :a", t: title.downcase, a: author.downcase).first
   end
 
   def recommendation_json(recommendation)

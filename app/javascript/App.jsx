@@ -14,6 +14,8 @@ import ShowBorrower from "./components/borrowers/ShowBorrower";
 import EditBorrower from "./components/borrowers/EditBorrower";
 import Profile from "./components/Profile";
 import RequestsPage from "./components/RequestsPage";
+import Shelves from "./components/Shelves";
+import ManageLibrary from "./components/ManageLibrary";
 import MyBooks from "./components/MyBooks";
 import { useCurrentUser } from "./hooks/useCurrentUser";
 
@@ -22,10 +24,10 @@ import { useCurrentUser } from "./hooks/useCurrentUser";
 function OwnerOnly({ children }) {
   const currentUser = useCurrentUser();
   if (!currentUser) return null;
-  return currentUser.owner ? children : <Navigate to="/" replace />;
+  return currentUser.current_library_owner ? children : <Navigate to="/" replace />;
 }
 
-// A member's own borrower page is their My Books page now; the
+// A member's own borrower page is their My Nightstand page now; the
 // /borrowers/:id view is the owner's lens on a member.
 function BorrowerPage({ children }) {
   const currentUser = useCurrentUser();
@@ -34,10 +36,10 @@ function BorrowerPage({ children }) {
   if (currentUser.borrower_id === Number(id)) {
     return <Navigate to="/my-books" replace />;
   }
-  return currentUser.owner ? children : <Navigate to="/" replace />;
+  return currentUser.current_library_owner ? children : <Navigate to="/" replace />;
 }
 
-// My Books is for members (accounts linked to a member record).
+// My Nightstand is for members (accounts linked to a member record).
 function MemberOnly({ children }) {
   const currentUser = useCurrentUser();
   if (!currentUser) return null;
@@ -66,6 +68,8 @@ function App() {
 
           <Route path="/profile" element={<Profile />} />
           <Route path="/requests" element={<RequestsPage />} />
+          <Route path="/shelves" element={<Shelves />} />
+          <Route path="/manage" element={<OwnerOnly><ManageLibrary /></OwnerOnly>} />
           <Route path="/my-books" element={<MemberOnly><MyBooks /></MemberOnly>} />
         </Routes>
       </main>

@@ -12,7 +12,7 @@ function ShowBook() {
   const navigate = useNavigate();
   const { id } = useParams();
   const currentUser = useCurrentUser();
-  const isOwner = !!currentUser?.owner;
+  const isOwner = !!currentUser?.current_library_owner;
   const myBorrowerId = currentUser?.borrower_id;
 
   const fetchBook = () => {

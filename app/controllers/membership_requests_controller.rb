@@ -1,6 +1,6 @@
 class MembershipRequestsController < ApplicationController
   before_action :set_membership_request, only: [ :approve, :decline ]
-  before_action :require_owner, only: [ :approve, :decline ]
+  before_action :require_current_library_owner, only: [ :approve, :decline ]
 
   # GET /membership_requests — HTML loads the React app; JSON feeds it.
   # The owner sees everyone's join requests; an account sees its own.
@@ -8,7 +8,7 @@ class MembershipRequestsController < ApplicationController
     respond_to do |format|
       format.html { render template: "home/index" }
       format.json do
-        requests = if owner?
+        requests = if current_library_owner?
                      MembershipRequest.includes(:user).recent_first
         else
                      current_user.membership_requests.recent_first

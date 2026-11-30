@@ -1,10 +1,12 @@
 class LoansController < ApplicationController
-  before_action :require_owner, only: [ :overdue, :bother, :update ]
+  before_action :require_current_library_owner, only: [ :overdue ]
+  before_action :set_loan, only: [ :bother, :update ]
+  before_action :require_loan_library_owner, only: [ :bother, :update ]
 
   # GET /loans/overdue.json — every book currently overdue, oldest
   # due date first, for the owner's home page list.
   def overdue
-    loans = Loan.overdue.includes(:book, :borrower).order(:due_date)
+    loans = Loan.overdue.joins(:book).where(books: { book_library_id: current_library.id }).includes(:book, :borrower).order(:due_date)
     render json: loans.map { |loan|
       {
         id: loan.id,
@@ -19,13 +21,12 @@ class LoansController < ApplicationController
   # POST /loans/:id/bother.json — owner only. Sends the member a
   # friendly nudge about an overdue book, by email.
   def bother
-    loan = Loan.find(params[:id])
-    email = member_email_for(loan.borrower)
+    email = member_email_for(@loan.borrower)
     unless email
-      return render json: { error: "No email on file for #{loan.borrower.name}, so there is nowhere to send a nudge." }, status: :unprocessable_entity
+      return render json: { error: "No email on file for #{@loan.borrower.name}, so there is nowhere to send a nudge." }, status: :unprocessable_entity
     end
 
-    LibraryMailer.overdue_nudge(loan).deliver_now
+    LibraryMailer.overdue_nudge(@loan).deliver_now
     render json: { ok: true }
   rescue StandardError => e
     Rails.logger.error("Bother email failed: #{e.class}: #{e.message}")
@@ -37,20 +38,29 @@ class LoansController < ApplicationController
   # reminder stamps, so the day-before and day-due emails are
   # worked out fresh against the new date.
   def update
-    loan = Loan.find(params[:id])
     new_due = params.dig(:loan, :due_date)
     if new_due.blank?
       return render json: { error: "A due date is required." }, status: :unprocessable_entity
     end
 
-    if loan.update(due_date: new_due, due_soon_reminder_sent_at: nil, due_today_reminder_sent_at: nil)
-      render json: { id: loan.id, due_date: loan.due_date }
+    if @loan.update(due_date: new_due, due_soon_reminder_sent_at: nil, due_today_reminder_sent_at: nil)
+      render json: { id: @loan.id, due_date: @loan.due_date }
     else
       render json: { error: loan.errors.full_messages.to_sentence }, status: :unprocessable_entity
     end
   end
 
   private
+
+  def set_loan
+    @loan = Loan.find(params[:id])
+  end
+
+  # Nudging a reader or moving their due date requires owning
+  # the library the loaned book belongs to.
+  def require_loan_library_owner
+    require_owner_of(@loan.book.book_library)
+  end
 
   def member_email_for(borrower)
     User.find_by(borrower_id: borrower.id)&.email_address.presence || borrower.email.presence

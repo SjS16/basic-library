@@ -1,6 +1,7 @@
 class BorrowersController < ApplicationController
   before_action :set_borrower, only: [ :show, :edit, :update, :destroy, :checkout_book, :return_book, :reading_list_export ]
-  before_action :require_owner, only: [ :index, :new, :create, :edit, :update, :destroy, :checkout_book, :return_book, :name_check ]
+  before_action :require_current_library_owner, only: [ :index, :new, :create, :name_check ]
+  before_action :require_borrower_library_owner, only: [ :edit, :update, :destroy, :checkout_book, :return_book ]
   before_action :require_owner_or_self, only: [ :show ]
 
   # GET /borrowers or /borrowers.json
@@ -24,7 +25,7 @@ class BorrowersController < ApplicationController
             },
             reading_statuses: {
               include: :book,
-              methods: [ :recommended_by_name, :recommendation_note ]
+              methods: [ :recommended_by_name, :recommendation_note, :accessible_copies ]
             }
           },
           methods: [ :standing_status, :standing_color, :overdue_books_count ]
@@ -80,6 +81,9 @@ class BorrowersController < ApplicationController
   # POST /borrowers or /borrowers.json
   def create
     @borrower = Borrower.new(borrower_params)
+    # A new member joins the library in play, the one its
+    # owner is managing right now.
+    @borrower.book_library = current_library
 
     respond_to do |format|
       if @borrower.save
@@ -132,7 +136,7 @@ class BorrowersController < ApplicationController
 
   # POST /borrowers/1/checkout_book
   def checkout_book
-    book = Book.find(params[:book_id])
+    book = Book.where(book_library: @borrower.book_library).find(params[:book_id])
 
     loan = @borrower.loans.build(
       book: book,
@@ -169,9 +173,15 @@ class BorrowersController < ApplicationController
   private
 
   def require_owner_or_self
-    return if owner? || current_user&.borrower == @borrower
+    return if current_user&.owns?(@borrower.book_library) || current_user&.borrower == @borrower
 
     redirect_to root_path, alert: "You can only view your own borrower page."
+  end
+
+  # Managing a member (editing, removing, lending to them)
+  # requires owning the library that member belongs to.
+  def require_borrower_library_owner
+    require_owner_of(@borrower.book_library)
   end
 
   def set_borrower

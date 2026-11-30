@@ -1,5 +1,5 @@
 class InviteLinksController < ApplicationController
-  before_action :require_owner, only: [ :show, :regenerate ]
+  before_action :require_current_library_owner, only: [ :show, :regenerate ]
 
   # GET /invite_link.json — owner only: the token for the shareable
   # signup link (the React app builds the full URL from it).

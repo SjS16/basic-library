@@ -138,7 +138,7 @@ function BorrowersList() {
       <div className="mb-6 sm:mb-8">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-2">Borrowers</h1>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 mb-2">My Readers</h1>
             <p className="text-sm sm:text-base text-gray-600">Manage library members and their loan status</p>
           </div>
           <button
@@ -148,7 +148,7 @@ function BorrowersList() {
             <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            <span className="hidden sm:inline">Add Borrower</span>
+            <span className="hidden sm:inline">Add Member</span>
             <span className="sm:hidden">Add</span>
           </button>
         </div>
@@ -156,7 +156,7 @@ function BorrowersList() {
         {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <div className="bg-white rounded-lg shadow p-4 sm:p-5 border-l-4 border-amber-900">
-            <p className="text-xs sm:text-sm text-gray-600 mb-1">Total Borrowers</p>
+            <p className="text-xs sm:text-sm text-gray-600 mb-1">Total Members</p>
             <p className="text-2xl sm:text-3xl font-bold text-gray-900">{borrowers.length}</p>
           </div>
           <div className="bg-white rounded-lg shadow p-4 sm:p-5 border-l-4 border-amber-700">
@@ -253,13 +253,13 @@ function BorrowersList() {
           <svg className="w-16 h-16 sm:w-24 sm:h-24 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
           </svg>
-          <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">No borrowers yet</h3>
+          <h3 className="text-lg sm:text-xl font-semibold text-gray-900 mb-2">No members yet</h3>
           <p className="text-sm sm:text-base text-gray-600 mb-4">Add your first library member to get started</p>
           <button
             className="px-4 sm:px-6 py-2 bg-amber-800 text-amber-50 rounded-lg hover:bg-amber-900 transition-colors text-sm sm:text-base"
             onClick={() => navigate("/borrowers/new")}
           >
-            Add First Borrower
+            Add First Member
           </button>
         </div>
       ) : (

@@ -39,6 +39,29 @@ class RecommendationsTest < ActionDispatch::IntegrationTest
     assert_equal book, Recommendation.last.book
   end
 
+  test "a book cannot be recommended to its library's owner, who also leaves the book-page recipient list" do
+    owner_borrower = Borrower.create!(name: "Owner Steph", email: "owner-steph@example.com", book_library: book_libraries(:main))
+    users(:two).update!(borrower: owner_borrower)
+    sign_in_as(@recommender_user)
+
+    assert_no_difference "Recommendation.count" do
+      post recommendations_path(format: :json),
+           params: { recommendation: { recipient_id: owner_borrower.id }, book: { id: books(:available_book).id } }, as: :json
+    end
+    assert_response :unprocessable_entity
+    assert_includes response.body, "owns this book"
+
+    get recipients_recommendations_path(format: :json), params: { book_id: books(:available_book).id }
+    assert_response :success
+    names = JSON.parse(response.body)["recipients"].map { |r| r["name"] }
+    assert_not_includes names, "Owner Steph"
+
+    get recipients_recommendations_path(format: :json)
+    assert_response :success
+    names = JSON.parse(response.body)["recipients"].map { |r| r["name"] }
+    assert_includes names, "Owner Steph"
+  end
+
   test "the same pending recommendation cannot be sent twice" do
     sign_in_as(@recommender_user)
     payload = { recommendation: { recipient_id: @recipient.id },
@@ -124,6 +147,31 @@ class RecommendationsTest < ActionDispatch::IntegrationTest
     mine = sent.find { |row| row["id"] == recommendation.id }
     assert_equal "accepted", mine["status"]
     assert_equal @recipient.name, mine["recipient"]["name"]
+  end
+
+  test "the recipients list only offers fellow members of the same library" do
+    other = BookLibrary.create!(name: "Someone Else's Library")
+    Borrower.create!(name: "Foreign Member", email: "foreign@example.com", book_library: other)
+
+    sign_in_as(@recommender_user)
+    get recipients_recommendations_path(format: :json), as: :json
+    assert_response :success
+    names = JSON.parse(response.body)["recipients"].map { |r| r["name"] }
+    assert_includes names, "John Doe"
+    assert_not_includes names, "Foreign Member"
+  end
+
+  test "recommending to a member of another library is refused" do
+    other = BookLibrary.create!(name: "Someone Else's Library")
+    foreigner = Borrower.create!(name: "Foreign Member", email: "foreign@example.com", book_library: other)
+
+    sign_in_as(@recommender_user)
+    assert_no_difference "Recommendation.count" do
+      post recommendations_path(format: :json),
+           params: { recommendation: { recipient_id: foreigner.id },
+                     book: { title: "Dune", author: "Frank Herbert" } }, as: :json
+    end
+    assert_response :unprocessable_entity
   end
 
   test "passing on a recommendation does not notify the recommender" do
