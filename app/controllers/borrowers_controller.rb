@@ -193,6 +193,7 @@ class BorrowersController < ApplicationController
     end
 
     library = BookLibrary.create!(name: "#{account.name.presence || account.email_address.split('@').first}'s Library", owner: account)
+    library.seed_founding_members
     render json: { library_id: library.id, library_name: library.name }, status: :created
   end
 

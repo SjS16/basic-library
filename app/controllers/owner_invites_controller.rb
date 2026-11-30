@@ -49,6 +49,7 @@ class OwnerInvitesController < ApplicationController
     end
 
     library = BookLibrary.create!(name: default_library_name, owner: current_user)
+    library.seed_founding_members
     @invite.update!(status: :accepted)
     render json: invite_json(@invite).merge("library_id" => library.id, "library_name" => library.name)
   end
