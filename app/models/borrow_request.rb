@@ -13,6 +13,7 @@ class BorrowRequest < ApplicationRecord
 
   validates :status, presence: true
   validate :book_must_be_in_library, on: :create
+  validate :borrower_and_book_share_a_library, on: :create
   validate :no_duplicate_pending_request, on: :create
   validate :borrower_does_not_already_have_book, on: :create
 
@@ -22,6 +23,17 @@ class BorrowRequest < ApplicationRecord
 
   def book_must_be_in_library
     errors.add(:book, "is not part of the library") if book && !book.in_library?
+  end
+
+  # A request pairs a member record with a book from the same
+  # library: the record carries the standing and the loan, so a
+  # record from another library can never stand behind it.
+  def borrower_and_book_share_a_library
+    return unless borrower && book
+
+    if borrower.book_library_id != book.book_library_id
+      errors.add(:base, "That book belongs to a different library")
+    end
   end
 
   def no_duplicate_pending_request

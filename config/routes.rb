@@ -12,6 +12,7 @@ Rails.application.routes.draw do
     member do
       post :checkout_book
       post :return_book
+      post :promote
       get :reading_list_export
     end
     resources :reading_statuses, only: [ :create, :update, :destroy ]
@@ -54,8 +55,6 @@ Rails.application.routes.draw do
     end
   end
 
-  post "libraries/switch", to: "libraries#switch"
-
   # Client-side routes: React Router owns these paths in the
   # browser, but a refresh, a typed URL, or the library
   # switcher's reload still asks Rails for the page. Serve the
@@ -67,8 +66,29 @@ Rails.application.routes.draw do
   # available-books payload for JSON.
   get "shelves", to: "shelves#index"
 
+  # Social: the app shell for HTML, the stats and feed
+  # payload for JSON.
+  get "social", to: "social#index"
+
   # Manage my Library: a client-side page; Rails serves the shell.
   get "manage", to: "home#index"
+
+  # Librarians: the app owner's view across every library,
+  # and her controls for it (per-library caps, and the
+  # librarian invites only she can send).
+  resources :librarians, only: %i[ index update ] do
+    member do
+      post :suspend
+      post :unsuspend
+    end
+  end
+  resources :owner_invites, only: %i[ index create ] do
+    member do
+      post :accept
+      post :decline
+      post :revoke
+    end
+  end
 
   get "invite_link", to: "invite_links#show"
   post "invite_link/regenerate", to: "invite_links#regenerate"
@@ -76,10 +96,16 @@ Rails.application.routes.draw do
 
   get "loans/overdue", to: "loans#overdue"
   post "loans/:id/bother", to: "loans#bother"
+  post "loans/:id/pickup", to: "loans#pickup"
   patch "loans/:id", to: "loans#update"
   post "internal/due_reminders", to: "reminders#run"
 
   get "books/export", to: "books#export"
+  # The import and enrich pages are client-side routes that
+  # would otherwise fall into books#show with a non-numeric
+  # id and 404 on a refresh or a typed URL.
+  get "books/import", to: "home#index"
+  get "books/enrich", to: "home#index"
   resources :books do
     collection do
       get :open_library

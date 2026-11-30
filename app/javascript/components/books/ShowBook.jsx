@@ -12,7 +12,15 @@ function ShowBook() {
   const navigate = useNavigate();
   const { id } = useParams();
   const currentUser = useCurrentUser();
-  const isOwner = !!currentUser?.current_library_owner;
+  // Ownership on this page is per book: the account owns the
+  // library this book belongs to. Owning a different library
+  // (the home library on /me) confers nothing here, so the
+  // flag rides on the book payload itself.
+  const isOwner = !!book.owned_by_current_user;
+  // Raw ownership: while her library is suspended a librarian
+  // keeps exactly one power over its books, recording returns.
+  const viewerRunsLibrary = !!book.library_owned_by_current_user;
+  const canReturn = isOwner || viewerRunsLibrary;
   const myBorrowerId = currentUser?.borrower_id;
 
   const fetchBook = () => {
@@ -38,9 +46,11 @@ function ShowBook() {
 
   // The member's live request for this book, if any. Declined and
   // cancelled requests do not block asking again.
-  const myRequest = myRequests.find(
-    (r) => r.book?.id === Number(id) && (r.status === "pending" || r.status === "approved")
-  );
+  const myRequest =
+    book.my_request ||
+    myRequests.find(
+      (r) => r.book?.id === Number(id) && (r.status === "pending" || r.status === "approved")
+    );
   const lastDeclined =
     !myRequest && myRequests.find((r) => r.book?.id === Number(id) && r.status === "declined");
 
@@ -55,6 +65,7 @@ function ShowBook() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) setRequestError(data.error || "Could not send the request.");
+      else fetchBook();
     } catch (err) {
       setRequestError("Could not send the request.");
     }
@@ -71,6 +82,7 @@ function ShowBook() {
     } catch (err) {
       // The refreshed list below shows the true state either way.
     }
+    fetchBook();
     fetchMyRequests();
   };
 
@@ -190,10 +202,72 @@ function ShowBook() {
     setCheckoutBusy(false);
   };
 
+  // A book can be marked checked out with no loan behind it
+  // (the availability flag set by hand, say). There is no loan
+  // to close then; the owner just flips the book back to
+  // available, which the server allows only for their books.
+  const handleMarkAvailable = async () => {
+    setCheckoutError("");
+    setCheckoutBusy(true);
+    try {
+      const res = await fetch(`/books/${book.id}.json`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ book: { available: true } }),
+      });
+      if (!res.ok) setCheckoutError("Could not mark the book available.");
+      else fetchBook();
+    } catch (err) {
+      setCheckoutError("Could not mark the book available.");
+    }
+    setCheckoutBusy(false);
+  };
+
+  // Pickup is the handover itself, separate from approval:
+  // either side of the lend can record it.
+  const [pickupBusy, setPickupBusy] = useState(false);
+  const [pickupError, setPickupError] = useState("");
+
+  const handleMarkPickedUp = async () => {
+    if (!book.current_loan?.id) return;
+    setPickupError("");
+    setPickupBusy(true);
+    try {
+      const res = await fetch(`/loans/${book.current_loan.id}/pickup.json`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) setPickupError(data.error || "Could not mark the book picked up.");
+      else fetchBook();
+    } catch (err) {
+      setPickupError("Could not mark the book picked up.");
+    }
+    setPickupBusy(false);
+  };
+
+  // The book page is reached from My Shelves, the catalogue,
+  // member pages and requests, so its back button returns to
+  // wherever the reader actually came from. A fresh landing on
+  // this page (a shared link, a refresh) has no in-app history,
+  // so it falls back to the catalogue.
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/books");
+  };
+
   const selectedMember = members.find((m) => m.id === Number(selectedMemberId));
 
   return (
     <div className="p-4 sm:p-6 bg-white rounded shadow max-w-6xl mx-auto">
+      <div className="mb-4 sm:mb-6">
+        <button
+          className="px-3 sm:px-4 py-2 text-sm sm:text-base bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50"
+          onClick={handleBack}
+        >
+          ← Back
+        </button>
+      </div>
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
         {/* Left side - Cover and Edit button */}
         <div className="w-full lg:w-1/2 flex flex-col items-center">
@@ -257,6 +331,10 @@ function ShowBook() {
             <InfoField label="Published Year" value={book.published_year} />
             <InfoField label="Genre" value={book.genre} />
             <InfoField
+              label="Condition"
+              value={book.condition ? (book.condition_note ? `${book.condition} · ${book.condition_note}` : book.condition) : null}
+            />
+            <InfoField
               label="Rating"
               value={book.rating ? `${book.rating}/5 ⭐` : "No rating"}
             />
@@ -267,13 +345,19 @@ function ShowBook() {
               />
             )}
 
+            {book.library_suspended && viewerRunsLibrary && (
+              <div className="bg-red-50 border border-red-200 text-red-800 rounded px-3 py-2 text-sm mb-2">
+                Your library is suspended. You can record returns here, and nothing else, until the app owner brings it back.
+              </div>
+            )}
+
             {book.id && book.in_library && !book.available && book.current_loan?.borrower && (
               <div>
                 <h2 className="text-xs sm:text-sm font-semibold text-gray-600 uppercase mb-1">
                   Checked out to
                 </h2>
                 <p className="text-gray-900 text-base sm:text-lg">
-                  {isOwner ? (
+                  {isOwner || viewerRunsLibrary ? (
                     <Link
                       to={`/borrowers/${book.current_loan.borrower.id}`}
                       className="text-amber-800 underline hover:no-underline font-medium"
@@ -289,7 +373,7 @@ function ShowBook() {
                     {" "}· due {new Date(book.current_loan.due_date).toLocaleDateString()}
                   </span>
                 </p>
-                {isOwner && (
+                {canReturn && (
                   <>
                     <button
                       onClick={handleReturn}
@@ -301,6 +385,25 @@ function ShowBook() {
                     {checkoutError && <p className="text-sm text-red-700 mt-2">{checkoutError}</p>}
                   </>
                 )}
+              </div>
+            )}
+
+            {book.id && book.in_library && !book.available && !book.current_loan && isOwner && (
+              <div>
+                <h2 className="text-xs sm:text-sm font-semibold text-gray-600 uppercase mb-1">
+                  Status
+                </h2>
+                <p className="text-gray-900 text-base sm:text-lg">
+                  Marked as checked out, with no loan on record.
+                </p>
+                <button
+                  onClick={handleMarkAvailable}
+                  disabled={checkoutBusy}
+                  className="mt-2 px-4 sm:px-6 py-2 sm:py-3 bg-amber-800 text-amber-50 rounded hover:bg-amber-900 shadow text-sm sm:text-base font-medium disabled:opacity-50"
+                >
+                  Mark as available
+                </button>
+                {checkoutError && <p className="text-sm text-red-700 mt-2">{checkoutError}</p>}
               </div>
             )}
 
@@ -496,19 +599,126 @@ function ShowBook() {
                 Send it to another member. If they accept, it joins their to-be-read list.
               </p>
               <RecommendBookForm fixedBook={book} />
+              {book.my_recommendations?.map((r) => (
+                <p key={r.id} className="text-xs sm:text-sm text-gray-500 mt-2">
+                  You recommended this to {r.recipient_name} ·{" "}
+                  {r.status === "pending" ? "waiting for their answer" : "on their to-be-read list"}
+                </p>
+              ))}
             </div>
           )}
 
-          <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
-            <button
-              className="px-3 sm:px-4 py-2 text-sm sm:text-base text-blue-600 hover:text-blue-800 hover:underline"
-              onClick={() => navigate("/books")}
-            >
-              ← Back to Library
-            </button>
-          </div>
         </div>
       </div>
+
+      {/* Friends who own this book: other copies of the same
+          work, in libraries the viewer belongs to, each with
+          its owner's name and whether that copy can be asked
+          for. A row opens that copy's own page. */}
+      {book.owner_copies?.length > 0 && (
+        <div className="mt-8 pt-6 border-t">
+          <h2 className="text-lg font-bold mb-1">Your friends who own this book</h2>
+          <p className="text-xs sm:text-sm text-gray-500 mb-2">
+            Other copies in libraries you belong to.
+          </p>
+          <div className="divide-y divide-gray-100">
+            {book.owner_copies.map((copy) => {
+              const pill =
+                copy.status === "available"
+                  ? "bg-green-100 text-green-900 border-green-900"
+                  : copy.status === "borrowed"
+                    ? "bg-red-100 text-red-900 border-red-900"
+                    : "bg-gray-100 text-gray-700 border-gray-400";
+              const inner = (
+                <>
+                  <div className="w-10 h-10 rounded-full bg-amber-100 border border-amber-900 text-amber-900 flex items-center justify-center font-bold flex-shrink-0">
+                    {copy.owner_name?.charAt(0)?.toUpperCase() || "?"}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">
+                      {copy.owner_name}
+                      {copy.current_copy && (
+                        <span className="ml-2 px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full text-xs font-medium border border-gray-300">
+                          This copy
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs sm:text-sm text-gray-500 truncate">
+                      Owns a copy · {copy.library_name}
+                    </p>
+                  </div>
+                  <span className={`px-2 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-semibold border flex-shrink-0 ${pill}`}>
+                    {copy.status_label}
+                  </span>
+                </>
+              );
+              return copy.current_copy ? (
+                <div key={copy.book_id} className="flex items-center gap-3 py-3">
+                  {inner}
+                </div>
+              ) : (
+                <Link
+                  key={copy.book_id}
+                  to={`/books/${copy.book_id}`}
+                  className="flex items-center gap-3 py-3 px-2 -mx-2 rounded hover:bg-amber-50"
+                >
+                  {inner}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Lending activity: this copy's story, told relative to
+          the viewer. Only its librarian and the borrowers in
+          it ever receive any events. */}
+      {book.lending_timeline?.length > 0 && (
+        <div className="mt-8 pt-6 border-t">
+          <h2 className="text-lg font-bold mb-4">Lending activity</h2>
+          {book.current_loan?.can_mark_pickup && (
+            <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded flex flex-col sm:flex-row sm:items-center gap-2">
+              <p className="text-sm text-amber-900 flex-1">
+                Approved and checked out on paper, but not picked up yet.
+              </p>
+              <button
+                onClick={handleMarkPickedUp}
+                disabled={pickupBusy}
+                className="px-4 py-2 bg-amber-800 text-amber-50 rounded hover:bg-amber-900 text-sm font-medium disabled:opacity-50 whitespace-nowrap"
+              >
+                {pickupBusy ? "Saving…" : "Mark picked up"}
+              </button>
+            </div>
+          )}
+          {pickupError && <p className="text-sm text-red-700 mb-3">{pickupError}</p>}
+          <div>
+            {book.lending_timeline.map((event, index) => (
+              <div key={index} className="flex gap-3">
+                <div className="flex flex-col items-center">
+                  <span
+                    className={`w-3.5 h-3.5 rounded-full flex-shrink-0 mt-1 ${
+                      event.kind === "due" ? "bg-gray-300" : "bg-amber-700"
+                    }`}
+                  />
+                  {index < book.lending_timeline.length - 1 && (
+                    <span className="flex-1 w-px bg-gray-200 mt-1" />
+                  )}
+                </div>
+                <div className="pb-4">
+                  <p className="text-xs sm:text-sm text-gray-500">
+                    {new Date(event.at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+                  </p>
+                  <p className="text-sm sm:text-base text-gray-900">{event.label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

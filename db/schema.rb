@@ -10,11 +10,14 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
   create_table "book_libraries", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.integer "max_books"
+    t.integer "max_members"
     t.string "name", default: "My Library", null: false
     t.integer "owner_id"
+    t.datetime "suspended_at"
     t.datetime "updated_at", null: false
     t.index ["owner_id"], name: "index_book_libraries_on_owner_id"
   end
@@ -23,6 +26,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
     t.string "author"
     t.boolean "available"
     t.integer "book_library_id"
+    t.string "condition"
+    t.string "condition_note"
     t.text "cover_url"
     t.datetime "created_at", null: false
     t.text "description"
@@ -56,8 +61,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
     t.string "name", null: false
     t.integer "standing", default: 100, null: false
     t.datetime "updated_at", null: false
+    t.integer "user_id"
     t.index ["book_library_id"], name: "index_borrowers_on_book_library_id"
-    t.index ["email"], name: "index_borrowers_on_email", unique: true
+    t.index ["email"], name: "index_borrowers_on_email"
+    t.index ["user_id"], name: "index_borrowers_on_user_id"
   end
 
   create_table "invite_links", force: :cascade do |t|
@@ -77,34 +84,41 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
 
   create_table "loans", force: :cascade do |t|
     t.integer "book_id", null: false
+    t.integer "borrow_request_id"
     t.integer "borrower_id", null: false
     t.datetime "checked_out_at", null: false
     t.datetime "created_at", null: false
     t.datetime "due_date", null: false
     t.datetime "due_soon_reminder_sent_at"
     t.datetime "due_today_reminder_sent_at"
+    t.datetime "picked_up_at"
     t.datetime "returned_at"
     t.datetime "updated_at", null: false
     t.index ["book_id", "returned_at"], name: "index_loans_on_book_id_and_returned_at"
     t.index ["book_id"], name: "index_loans_on_book_id"
+    t.index ["borrow_request_id"], name: "index_loans_on_borrow_request_id"
     t.index ["borrower_id", "returned_at"], name: "index_loans_on_borrower_id_and_returned_at"
     t.index ["borrower_id"], name: "index_loans_on_borrower_id"
   end
 
   create_table "membership_invites", force: :cascade do |t|
+    t.integer "book_library_id"
     t.datetime "created_at", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.index ["book_library_id"], name: "index_membership_invites_on_book_library_id"
     t.index ["status"], name: "index_membership_invites_on_status"
     t.index ["user_id"], name: "index_membership_invites_on_user_id"
   end
 
   create_table "membership_requests", force: :cascade do |t|
+    t.integer "book_library_id"
     t.datetime "created_at", null: false
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.index ["book_library_id"], name: "index_membership_requests_on_book_library_id"
     t.index ["status"], name: "index_membership_requests_on_status"
     t.index ["user_id"], name: "index_membership_requests_on_user_id"
   end
@@ -119,6 +133,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
     t.index ["book_id"], name: "index_notifications_on_book_id"
     t.index ["borrower_id"], name: "index_notifications_on_borrower_id"
     t.index ["user_id"], name: "index_notifications_on_user_id"
+  end
+
+  create_table "owner_invites", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["user_id"], name: "index_owner_invites_on_user_id"
   end
 
   create_table "reading_statuses", force: :cascade do |t|
@@ -187,14 +209,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_210000) do
   add_foreign_key "borrow_requests", "books"
   add_foreign_key "borrow_requests", "borrowers"
   add_foreign_key "borrowers", "book_libraries"
+  add_foreign_key "borrowers", "users"
   add_foreign_key "libraries", "users", column: "owner_id"
   add_foreign_key "loans", "books"
+  add_foreign_key "loans", "borrow_requests"
   add_foreign_key "loans", "borrowers"
+  add_foreign_key "membership_invites", "book_libraries"
   add_foreign_key "membership_invites", "users"
+  add_foreign_key "membership_requests", "book_libraries"
   add_foreign_key "membership_requests", "users"
   add_foreign_key "notifications", "books"
   add_foreign_key "notifications", "borrowers"
   add_foreign_key "notifications", "users"
+  add_foreign_key "owner_invites", "users"
   add_foreign_key "reading_statuses", "books"
   add_foreign_key "reading_statuses", "borrowers"
   add_foreign_key "reading_statuses", "users"

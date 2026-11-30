@@ -2,12 +2,20 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import ReadingList from "./borrowers/ReadingList";
+import RecommendedInbox from "./recommendations/RecommendedInbox";
+import BookCover from "./BookCover";
+import MiniSpines from "./MiniSpines";
 
 // A member's personal page: what they have checked out, then their
 // reading lists. Shelves in the order a member thinks about them.
+// Checked out spans every library the account belongs to: a loan
+// stands behind the member record in the book's own library, and
+// all of those records are this account's.
 function MyBooks() {
   const currentUser = useCurrentUser();
   const borrowerId = currentUser?.borrower_id;
+  const records = currentUser?.member_records || [];
+  const recordsKey = records.map((r) => r.id).join(",");
   const [borrower, setBorrower] = useState(null);
   const [currentLoans, setCurrentLoans] = useState([]);
   const [readingStatuses, setReadingStatuses] = useState([]);
@@ -19,7 +27,6 @@ function MyBooks() {
       .then((res) => res.json())
       .then((data) => {
         setBorrower(data);
-        setCurrentLoans(data.current_loans || []);
         setReadingStatuses(data.reading_statuses || []);
       })
       .catch((err) => console.error("Error fetching your books:", err));
@@ -28,6 +35,27 @@ function MyBooks() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const fetchLoans = useCallback(() => {
+    if (!records.length) return;
+    Promise.all(
+      records.map((record) =>
+        fetch(`/borrowers/${record.id}.json`)
+          .then((res) => (res.ok ? res.json() : {}))
+          .then((data) =>
+            (data.current_loans || []).map((loan) => ({ ...loan, library_name: record.library_name }))
+          )
+          .catch(() => [])
+      )
+    ).then((lists) => setCurrentLoans(lists.flat()));
+    // recordsKey stands in for the records list, which is a new
+    // array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordsKey]);
+
+  useEffect(() => {
+    fetchLoans();
+  }, [fetchLoans]);
 
   useEffect(() => {
     fetch("/books.json")
@@ -62,14 +90,17 @@ function MyBooks() {
       </div>
 
       {/* Checked Out shelf */}
-      <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 mb-4 sm:mb-6">
+      <div className="bg-white rounded-lg shadow p-4 sm:p-6 mb-4 sm:mb-6">
         <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
           Checked Out ({currentLoans.length})
         </h2>
         {currentLoans.length === 0 ? (
-          <p className="text-sm sm:text-base text-gray-500 text-center py-6 sm:py-8">
-            Nothing checked out right now. Your next book is waiting in the collection.
-          </p>
+          <div className="py-6 sm:py-8">
+            <MiniSpines />
+            <p className="text-sm sm:text-base text-gray-500 text-center">
+              Nothing checked out right now. Your next book is waiting in the collection.
+            </p>
+          </div>
         ) : (
           <div className="space-y-2 sm:space-y-3">
             {sortedLoans.map((loan) => {
@@ -82,6 +113,7 @@ function MyBooks() {
                   }`}
                 >
                   <div className="flex justify-between items-start gap-2">
+                    <BookCover book={loan.book} />
                     <div className="min-w-0 flex-1">
                       <h3 className="text-sm sm:text-base font-bold text-gray-900 truncate">
                         <Link to={`/books/${loan.book.id}`} className="hover:text-amber-800 hover:underline">
@@ -100,6 +132,7 @@ function MyBooks() {
                   </div>
                   <p className="text-xs text-gray-500 mt-2">
                     Due: {new Date(loan.due_date).toLocaleDateString()}
+                    {loan.library_name && <span> · From {loan.library_name}</span>}
                   </p>
                 </div>
               );
@@ -107,6 +140,11 @@ function MyBooks() {
           </div>
         )}
       </div>
+
+      {/* Recommendations waiting on a decision sit at the
+          head of the reading lists: accepting one puts the
+          book straight onto the to-be-read shelf below. */}
+      <RecommendedInbox onAccepted={fetchData} />
 
       {/* The reading lists: want to read, currently reading, read. */}
       <ReadingList

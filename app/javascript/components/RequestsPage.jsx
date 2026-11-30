@@ -5,9 +5,6 @@ import { getAuthHeaders } from "../utils/csrf";
 import { useOpenLibrarySearch } from "../hooks/useOpenLibrarySearch";
 import { fetchBookDetails } from "../utils/openLibraryApi";
 import SearchResults from "./books/SearchResults";
-import RecommendedInbox from "./recommendations/RecommendedInbox";
-import RecommendBookForm from "./recommendations/RecommendBookForm";
-import SentRecommendations from "./recommendations/SentRecommendations";
 
 function RequestsPage() {
   const currentUser = useCurrentUser();
@@ -489,25 +486,6 @@ function RequestsPage() {
         </>
       )}
 
-      {isMember && (
-        <div className="mt-6 sm:mt-8">
-          {/* Recommendations waiting on this member's decision. */}
-          <RecommendedInbox />
-
-          {/* Recommend a book to another member. */}
-          <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">Recommend a Book</h2>
-          <div className="bg-white rounded shadow p-4 sm:p-6 mb-6 sm:mb-8">
-            <p className="text-xs sm:text-sm text-gray-600 mb-3 sm:mb-4">
-              Think someone here would love a book? It can be any book Open Library knows, not
-              just one on these shelves. They decide whether it joins their list.
-            </p>
-            <RecommendBookForm />
-          </div>
-
-          {/* What this member has recommended, and what came of it. */}
-          <SentRecommendations />
-        </div>
-      )}
     </div>
   );
 }

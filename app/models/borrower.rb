@@ -8,14 +8,23 @@ class Borrower < ApplicationRecord
   has_many :books_to_read, -> { where(reading_statuses: { status: 0 }) }, through: :reading_statuses, source: :book
   has_many :books_reading, -> { where(reading_statuses: { status: 1 }) }, through: :reading_statuses, source: :book
   has_many :books_read, -> { where(reading_statuses: { status: 2 }) }, through: :reading_statuses, source: :book
-  has_one :user, foreign_key: :borrower_id
+  # The account this member record belongs to, when it has one.
+  # Membership is per library: one account can hold a record in
+  # each library it belongs to, so the link lives here now.
+  # (users.borrower_id still points at the account's first,
+  # primary record; the account association below reads it.)
+  belongs_to :user, optional: true
+  has_one :account, class_name: "User", foreign_key: :borrower_id
   belongs_to :book_library, optional: true
 
   before_validation :assign_book_library, on: :create
 
   validates :name, presence: true
-  validates :email, uniqueness: true, allow_blank: true
+  # An email identifies a member inside one library; the same
+  # person can hold a record in another library under it too.
+  validates :email, uniqueness: { scope: :book_library_id }, allow_blank: true
   validates :standing, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }
+  validate :within_library_member_cap, on: :create
 
   # Maximum number of books a borrower can have at once
   MAX_BOOKS = 5
@@ -52,6 +61,17 @@ class Borrower < ApplicationRecord
   # there is only one, so anyone created without one joins it.
   def assign_book_library
     self.book_library ||= BookLibrary.default_library
+  end
+
+  # The app owner can cap how many members a library holds.
+  # Claiming a record that already exists is not a new member
+  # and never trips this; only creating one does.
+  def within_library_member_cap
+    return unless book_library&.max_members
+
+    if book_library.borrowers.count >= book_library.max_members
+      errors.add(:base, "This library has reached its member limit of #{book_library.max_members}")
+    end
   end
 
   # Calculate and update standing based on loan history.

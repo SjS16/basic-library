@@ -17,7 +17,39 @@ function ShowBorrower() {
   const { id } = useParams();
   const currentUser = useCurrentUser();
   const isOwner = !!currentUser?.current_library_owner;
+  // While her library is suspended, a librarian keeps exactly
+  // one power over it: recording returns. Her own members'
+  // pages open for her, with the return buttons live and
+  // every other owner control hidden.
+  const viewerRunsThisLibrary =
+    !!currentUser?.owned_library_id && !!borrower && currentUser.owned_library_id === borrower.book_library_id;
+  const canReturn = isOwner || (viewerRunsThisLibrary && !!currentUser?.owned_library_suspended);
   const viewerIsSelf = !!currentUser?.borrower_id && currentUser.borrower_id === Number(id);
+  const [promoting, setPromoting] = useState(false);
+  const [promoteDone, setPromoteDone] = useState("");
+  const [promoteError, setPromoteError] = useState("");
+
+  const handlePromote = async () => {
+    if (!window.confirm(`Make ${borrower.name} a librarian? Their own library will be created straight away.`)) return;
+    setPromoting(true);
+    setPromoteError("");
+    try {
+      const res = await fetch(`/borrowers/${id}/promote.json`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setPromoteDone(data.library_name || "their new library");
+      } else {
+        setPromoteError(data.error || "Could not promote this member.");
+      }
+    } catch (err) {
+      setPromoteError("Could not promote this member.");
+    } finally {
+      setPromoting(false);
+    }
+  };
 
   const fetchBorrowerData = () => {
     if (id) {
@@ -117,6 +149,15 @@ function ShowBorrower() {
       );
   };
 
+  // A member's page is reached from the members list, but also
+  // from a book page, Requests, Manage and notifications, so
+  // Back returns to wherever the reader actually came from. A
+  // fresh landing falls back to the list for this role.
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate(isOwner ? "/borrowers" : "/shelves");
+  };
+
   if (!borrower) {
     return <div className="text-center p-12">Loading...</div>;
   }
@@ -175,10 +216,10 @@ function ShowBorrower() {
       {/* Header */}
       <div className="mb-4 sm:mb-6">
         <button
-          onClick={() => navigate(isOwner ? "/borrowers" : "/books")}
+          onClick={handleBack}
           className="text-sm sm:text-base text-blue-600 hover:text-blue-800 mb-3 sm:mb-4 inline-flex items-center gap-2"
         >
-          {isOwner ? "← Back to Members" : "← Back to Books"}
+          ← Back
         </button>
         
         <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6 lg:p-8">
@@ -223,6 +264,29 @@ function ShowBorrower() {
         </div>
       </div>
 
+      {currentUser?.owner && borrower.user_id && !viewerIsSelf && (
+        <div className="bg-white rounded-lg shadow p-4 sm:p-6 mb-4 sm:mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <p className="text-sm text-gray-700 flex-1">
+              <span className="font-semibold">Librarian:</span>{" "}
+              {promoteDone
+                ? `${borrower.name} now runs ${promoteDone}.`
+                : "Make this member a librarian with a library of their own. It takes effect straight away, and they keep their membership here."}
+            </p>
+            {!promoteDone && (
+              <button
+                onClick={handlePromote}
+                disabled={promoting}
+                className="px-4 py-2 bg-amber-800 text-amber-50 rounded hover:bg-amber-900 font-medium disabled:opacity-50 self-start sm:self-auto"
+              >
+                {promoting ? "Promoting..." : "Make them a librarian"}
+              </button>
+            )}
+          </div>
+          {promoteError && <p className="text-sm text-red-700 mt-2">{promoteError}</p>}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:gap-6">
         {/* Current Loans */}
         <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
@@ -261,7 +325,7 @@ function ShowBorrower() {
                     <p className="text-xs text-gray-500 mb-2 sm:mb-3">
                       Due: {new Date(loan.due_date).toLocaleDateString()}
                     </p>
-                    {isOwner && (
+                    {(isOwner || canReturn) && (
                       <div className="space-y-2">
                         <div className="flex flex-col sm:flex-row gap-2">
                           <button
@@ -270,7 +334,7 @@ function ShowBorrower() {
                           >
                             Return Book
                           </button>
-                          {isOverdue &&
+                          {isOwner && isOverdue &&
                             (nudgedIds.includes(loan.id) ? (
                               <span className="flex-1 px-3 py-2 text-center text-xs sm:text-sm font-semibold text-green-700">
                                 Nudge sent ✓
@@ -284,6 +348,7 @@ function ShowBorrower() {
                               </button>
                             ))}
                         </div>
+                        {isOwner && (
                         <div className="flex items-center gap-2">
                           <label className="text-xs text-gray-500 whitespace-nowrap">Due date:</label>
                           <input
@@ -300,6 +365,7 @@ function ShowBorrower() {
                             Save
                           </button>
                         </div>
+                        )}
                         {loanMsg[loan.id] && (
                           <p className="text-xs text-red-700">{loanMsg[loan.id]}</p>
                         )}

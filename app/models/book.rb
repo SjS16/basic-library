@@ -21,6 +21,14 @@ class Book < ApplicationRecord
   # be the same book twice, within the same library. Blank is fine
   # (older records have none).
   validates :isbn, uniqueness: { scope: :book_library_id }, allow_blank: true
+  validate :within_library_book_cap
+
+  # A plain-language sense of the physical copy, kept
+  # deliberately small: one word from a short list and one
+  # short note. It describes the book; it is not a check-in
+  # or check-out inspection.
+  CONDITION_OPTIONS = [ "Like new", "Good", "Well loved", "Fragile" ].freeze
+  validates :condition, inclusion: { in: CONDITION_OPTIONS }, allow_blank: true
 
   # Get current loan (if book is checked out)
   def current_loan
@@ -43,6 +51,18 @@ class Book < ApplicationRecord
   # there is only one, so anything created without one joins it.
   def assign_book_library
     self.book_library ||= BookLibrary.default_library
+  end
+
+  # The app owner can cap how many books a library holds.
+  # Wishlist records are not the library's books and never
+  # count; a wish becoming a real holding does.
+  def within_library_book_cap
+    return unless in_library? && book_library&.max_books
+    return unless new_record? || will_save_change_to_in_library?
+
+    if book_library.books.in_library.count >= book_library.max_books
+      errors.add(:base, "This library has reached its book limit of #{book_library.max_books}")
+    end
   end
 
   def notify_readers_of_arrival

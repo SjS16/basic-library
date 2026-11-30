@@ -1,6 +1,7 @@
 class MembershipRequestsController < ApplicationController
   before_action :set_membership_request, only: [ :approve, :decline ]
   before_action :require_current_library_owner, only: [ :approve, :decline ]
+  before_action :require_request_library_owner, only: [ :approve, :decline ]
 
   # GET /membership_requests — HTML loads the React app; JSON feeds it.
   # The owner sees everyone's join requests; an account sees its own.
@@ -9,7 +10,7 @@ class MembershipRequestsController < ApplicationController
       format.html { render template: "home/index" }
       format.json do
         requests = if current_library_owner?
-                     MembershipRequest.includes(:user).recent_first
+                     owner_scope.includes(:user).recent_first
         else
                      current_user.membership_requests.recent_first
         end
@@ -18,9 +19,10 @@ class MembershipRequestsController < ApplicationController
     end
   end
 
-  # POST /membership_requests.json — a signed-in account asks to join.
+  # POST /membership_requests.json — a signed-in account asks to
+  # join the library in play.
   def create
-    @membership_request = current_user.membership_requests.build
+    @membership_request = current_user.membership_requests.build(book_library: current_library)
 
     if @membership_request.save
       deliver_safely LibraryMailer.membership_request_received(@membership_request)
@@ -37,7 +39,7 @@ class MembershipRequestsController < ApplicationController
       return render json: { error: "This request is no longer pending." }, status: :unprocessable_entity
     end
 
-    @membership_request.user.activate_membership!
+    @membership_request.user.activate_membership!(library: @membership_request.book_library || current_library)
     @membership_request.update!(status: :approved)
     render json: request_json(@membership_request)
   end
@@ -53,6 +55,26 @@ class MembershipRequestsController < ApplicationController
   end
 
   private
+
+  # The owner's queue: requests naming a library they own.
+  # Requests written before requests carried a library (a nil
+  # library) were about the original library, so its owner
+  # still sees them.
+  def owner_scope
+    owned = current_user.owned_library
+    scope = MembershipRequest.where(book_library: owned)
+    scope = scope.or(MembershipRequest.where(book_library: nil)) if owned == BookLibrary.default_library
+    scope
+  end
+
+  # Approving or declining a request that names a library
+  # requires owning that library: the queue never shows a
+  # foreign request, and the endpoint refuses one too. A
+  # request that names none belongs to the home library,
+  # which the gate above already covers.
+  def require_request_library_owner
+    require_owner_of(@membership_request.book_library || current_library)
+  end
 
   def set_membership_request
     @membership_request = MembershipRequest.find(params[:id])

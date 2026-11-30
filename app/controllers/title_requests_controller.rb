@@ -21,7 +21,14 @@ class TitleRequestsController < ApplicationController
     end
 
     book = find_book(Book.in_library.where(book_library_id: accessible_libraries.select(:id)), isbn, title, author)
-    return request_the_book(borrower, book) if book
+    if book
+      # The request stands behind the member record in the
+      # book's own library, like a request made from the book
+      # page: the form's record is the member's primary one,
+      # which may belong to a different library entirely.
+      record = current_user.borrower_for(book.book_library) || borrower
+      return request_the_book(record, book)
+    end
 
     wish_for_the_book(borrower, title, author, isbn)
   end

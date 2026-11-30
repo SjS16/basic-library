@@ -112,27 +112,6 @@ function ManageLibrary() {
             <StatTile value={overdueReaders.length} label="readers with overdue books" accent="border-amber-700" />
             <StatTile value={restricted} label="restricted (standing under 50)" accent="border-red-600" />
           </div>
-          {overdueReaders.length > 0 && (
-            <div className="bg-white rounded shadow p-4 sm:p-6 mb-6 sm:mb-8">
-              <h3 className="font-bold text-gray-900 mb-2">Overdue now</h3>
-              <ul className="space-y-2">
-                {overdueReaders.slice(0, 5).map((b) => (
-                  <li key={b.id} className="flex items-center justify-between gap-3">
-                    <Link to={`/borrowers/${b.id}`} className="font-medium text-amber-900 hover:underline truncate">
-                      {b.name}
-                    </Link>
-                    <span className="text-sm font-semibold text-red-700 whitespace-nowrap">
-                      {b.overdue_books_count} overdue · standing {b.standing}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {overdueReaders.length > 5 && (
-                <p className="text-sm text-gray-500 mt-2">And {overdueReaders.length - 5} more in My Readers.</p>
-              )}
-            </div>
-          )}
-
           <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">Your library</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8">
             <StatTile value={books.length} label="books in this library" accent="border-amber-900" />
@@ -147,8 +126,6 @@ function ManageLibrary() {
         <ManageCard to="/books/new" title="Add a book" text="Add one book by hand, with its cover and details." />
         <ManageCard to="/books/import" title="Import CSV" text="Bring in a whole list of books at once." />
         <ManageCard to="/books/enrich" title="Fill missing details" text="Look up covers and details for the books that are missing them." />
-        <ManageCard to="/books" title="Catalogue" text="Every book in this library, available or out, with edit and delete." />
-        <ManageCard to="/borrowers" title="My Readers" text="Your members, their standing, and your invite link." />
         <ManageCard to="/requests" title="Requests" text="Borrow and membership requests, and their history." />
         <a href="/books/export.csv" className={cardClasses}>
           <h3 className="text-lg font-bold text-gray-900 mb-1">Export catalogue (CSV)</h3>

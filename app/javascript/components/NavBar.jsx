@@ -12,9 +12,8 @@ function NavBar() {
   const myBorrowerId = currentUser?.borrower_id;
   const meLoaded = useCurrentUserLoaded();
   const [pendingCount, setPendingCount] = useState(0);
-  const libraries = currentUser?.libraries || [];
-  const currentLibraryId = currentUser?.current_library_id;
   const currentLibraryName = currentUser?.current_library_name;
+  const isAppOwner = !!currentUser?.owner;
   const [accountOpen, setAccountOpen] = useState(false);
 
   // The owner's notification: how many requests (to borrow a book,
@@ -44,52 +43,19 @@ function NavBar() {
     window.location.href = "/session/new";
   };
 
-  // The library switcher: tell the server which library is in
-  // play, then reload so every page renders inside it.
-  const handleSwitchLibrary = async (event) => {
-    try {
-      await fetch("/libraries/switch.json", {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ library_id: event.target.value }),
-      });
-    } catch (err) {
-      // Even if the request fails, reloading shows whichever
-      // library is actually in play.
-    }
-    window.location.reload();
-  };
   
   const isActive = (path) => location.pathname.startsWith(path);
   
   return (
     <nav className="bg-amber-900 text-amber-50 shadow-2xl fixed w-full top-0 z-50 border-b-4 border-amber-950">
       <div className="max-w-7xl mx-auto flex justify-between items-center px-4 sm:px-6 py-3 sm:py-4">
-        {libraries.length > 1 ? (
-          <div className="flex items-center gap-2 min-w-0">
-            <span aria-hidden="true" className="text-xl sm:text-2xl">📚</span>
-            <select
-              value={currentLibraryId || ""}
-              onChange={handleSwitchLibrary}
-              aria-label="Choose a library"
-              className="bg-transparent font-serif font-bold text-xl sm:text-2xl text-amber-50 hover:text-amber-200 cursor-pointer max-w-[52vw] sm:max-w-xs truncate"
-            >
-              {libraries.map((library) => (
-                <option key={library.id} value={library.id} className="text-base font-normal text-gray-900">
-                  {library.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <a href="/" className="text-xl sm:text-2xl font-serif font-bold hover:text-amber-200 transition-colors">
-            📚 {currentLibraryName || "My Library"}
-          </a>
-        )}
+        <a href="/" className="text-xl sm:text-2xl font-serif font-bold hover:text-amber-200 transition-colors">
+          📚 {currentLibraryName || "My Library"}
+        </a>
         
         {/* Mobile Menu Button */}
         <button
-          className="md:hidden p-2 hover:bg-amber-800 transition-colors border border-amber-700"
+          className="md:hidden relative p-2 hover:bg-amber-800 transition-colors border border-amber-700"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           aria-label="Toggle menu"
         >
@@ -100,6 +66,11 @@ function NavBar() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             )}
           </svg>
+          {isOwner && pendingCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 bg-red-600 text-white text-[10px] font-bold rounded-full">
+              {pendingCount}
+            </span>
+          )}
         </button>
 
         {/* Desktop Menu */}
@@ -108,7 +79,7 @@ function NavBar() {
             <Link
               to="/shelves"
               className={`px-4 py-2 inline-block transition-all border-l border-amber-700 ${
-                isActive("/shelves") || isActive("/books")
+                isActive("/shelves")
                   ? "bg-amber-100 text-amber-950 font-semibold"
                   : "hover:bg-amber-800"
               }`}
@@ -147,19 +118,28 @@ function NavBar() {
           {isOwner && (
             <li>
               <Link
-                to="/manage"
+                to="/borrowers"
                 className={`px-4 py-2 inline-block transition-all border-l border-amber-700 ${
-                  isActive("/manage")
+                  isActive("/borrowers")
                     ? "bg-amber-100 text-amber-950 font-semibold"
                     : "hover:bg-amber-800"
                 }`}
               >
-                Manage
-                {pendingCount > 0 && (
-                  <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white text-xs font-bold rounded-full">
-                    {pendingCount}
-                  </span>
-                )}
+                My Readers
+              </Link>
+            </li>
+          )}
+          {isAppOwner && (
+            <li>
+              <Link
+                to="/librarians"
+                className={`px-4 py-2 inline-block transition-all border-l border-amber-700 ${
+                  isActive("/librarians")
+                    ? "bg-amber-100 text-amber-950 font-semibold"
+                    : "hover:bg-amber-800"
+                }`}
+              >
+                Librarians
               </Link>
             </li>
           )}
@@ -171,10 +151,37 @@ function NavBar() {
                 aria-expanded={accountOpen}
                 className="px-4 py-2 transition-all hover:bg-amber-800 border-x border-amber-700 cursor-pointer"
               >
-                {currentUser.name || "Account"} ▾
+                {currentUser.name || "Account"}
+                {isOwner && pendingCount > 0 && (
+                  <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white text-xs font-bold rounded-full">
+                    {pendingCount}
+                  </span>
+                )}{" "}
+                ▾
               </button>
               {accountOpen && (
                 <div className="absolute right-0 top-full w-48 bg-amber-900 border border-amber-700 shadow-xl z-50 font-serif">
+                  {isOwner && (
+                    <Link
+                      to="/manage"
+                      onClick={() => setAccountOpen(false)}
+                      className="block px-4 py-2 hover:bg-amber-800 transition-colors"
+                    >
+                      Manage
+                      {pendingCount > 0 && (
+                        <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white text-xs font-bold rounded-full">
+                          {pendingCount}
+                        </span>
+                      )}
+                    </Link>
+                  )}
+                  <Link
+                    to="/social"
+                    onClick={() => setAccountOpen(false)}
+                    className="block px-4 py-2 hover:bg-amber-800 transition-colors"
+                  >
+                    Social
+                  </Link>
                   <a
                     href="/profile"
                     onClick={() => setAccountOpen(false)}
@@ -217,7 +224,7 @@ function NavBar() {
               <Link
                 to="/shelves"
                 className={`block px-6 py-3 transition-all border-b border-amber-700 ${
-                  isActive("/shelves") || isActive("/books")
+                  isActive("/shelves")
                     ? "bg-amber-100 text-amber-950 font-semibold"
                     : "hover:bg-amber-700"
                 }`}
@@ -259,25 +266,60 @@ function NavBar() {
             {isOwner && (
               <li>
                 <Link
-                  to="/manage"
+                  to="/borrowers"
                   className={`block px-6 py-3 transition-all border-b border-amber-700 ${
-                    isActive("/manage")
+                    isActive("/borrowers")
                       ? "bg-amber-100 text-amber-950 font-semibold"
                       : "hover:bg-amber-700"
                   }`}
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  🛠️ Manage my Library
-                  {pendingCount > 0 && (
-                    <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white text-xs font-bold rounded-full">
-                      {pendingCount}
-                    </span>
-                  )}
+                  👥 My Readers
+                </Link>
+              </li>
+            )}
+            {isAppOwner && (
+              <li>
+                <Link
+                  to="/librarians"
+                  className={`block px-6 py-3 transition-all border-b border-amber-700 ${
+                    isActive("/librarians")
+                      ? "bg-amber-100 text-amber-950 font-semibold"
+                      : "hover:bg-amber-700"
+                  }`}
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  🏛️ Librarians
                 </Link>
               </li>
             )}
             {meLoaded && currentUser && (
               <>
+                {isOwner && (
+                  <li>
+                    <Link
+                      to="/manage"
+                      className="block px-6 py-3 transition-all hover:bg-amber-700 border-b border-amber-700"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      🛠️ Manage my Library
+                      {pendingCount > 0 && (
+                        <span className="ml-2 px-1.5 py-0.5 bg-red-600 text-white text-xs font-bold rounded-full">
+                          {pendingCount}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                )}
+                <li>
+                  <Link
+                    to="/social"
+                    className="block px-6 py-3 transition-all hover:bg-amber-700 border-b border-amber-700"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    💬 Social
+                  </Link>
+                </li>
                 <li>
                   <a href="/profile" className="block px-6 py-3 transition-all hover:bg-amber-700 border-b border-amber-700">
                     👤 Profile &amp; Settings

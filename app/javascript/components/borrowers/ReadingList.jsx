@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useOpenLibrarySearch } from "../../hooks/useOpenLibrarySearch";
 import { fetchBookDetails } from "../../utils/openLibraryApi";
 import SearchResults from "../books/SearchResults";
+import BookCover from "../BookCover";
 
 const TBR_LIMIT = 20;
 
@@ -410,6 +411,7 @@ function ReadingList({ borrowerId, borrowerName, readingStatuses = [], allBooks 
                     className="flex flex-col gap-2 p-3 border border-gray-200 rounded-lg hover:bg-gray-50"
                   >
                     <div className="flex items-start justify-between gap-2 sm:gap-3">
+                      <BookCover book={rs.book} className="w-9 h-12" />
                       <div className="min-w-0 flex-1">
                         <h4 className="text-sm sm:text-base font-medium truncate">
                           {rs.book.in_library ? (

@@ -9,6 +9,14 @@ function EditBorrower() {
 
   const pageHeading = id ? "Edit Member" : "Add New Member";
 
+  // Cancel returns to wherever the editor came from (the
+  // member's page, the members list). A fresh landing on this
+  // form falls back to the members list.
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/borrowers");
+  };
+
   useEffect(() => {
     if (id) {
       fetch(`/borrowers/${id}.json`)
@@ -30,7 +38,7 @@ function EditBorrower() {
       .then((res) => res.json())
       .then(() => {
         alert(`Member ${borrower.id ? "updated" : "created"} successfully!`);
-        navigate("/borrowers");
+        navigate(borrower.id ? `/borrowers/${borrower.id}` : "/borrowers");
       })
       .catch((err) => console.error("Error saving borrower:", err));
   };
@@ -103,7 +111,7 @@ function EditBorrower() {
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 mt-6 sm:mt-8">
           <button
             className="w-full sm:w-auto px-4 sm:px-6 py-2 text-sm sm:text-base bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400 transition-colors"
-            onClick={() => navigate("/borrowers")}
+            onClick={handleBack}
           >
             Cancel
           </button>

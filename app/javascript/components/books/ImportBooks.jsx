@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { getAuthHeaders } from "../../utils/csrf";
 import { fetchBookDetails, fetchBookByISBN } from "../../utils/openLibraryApi";
 
@@ -76,6 +76,7 @@ async function enrich(row) {
 }
 
 function ImportBooks() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState(null);
   const [results, setResults] = useState([]);
   const [running, setRunning] = useState(false);
@@ -198,7 +199,18 @@ function ImportBooks() {
       {done && (
         <p className="mt-4 text-sm font-medium">
           Done: {added} added, {skipped} skipped, {failed} failed.{" "}
-          <Link to="/books" className="text-amber-900 underline">Back to the library</Link>
+          <button
+            onClick={() => {
+              // Import is launched from Manage or the catalogue;
+              // go back to whichever it was. A fresh landing
+              // falls back to Manage, the tools hub.
+              if (window.history.state?.idx > 0) navigate(-1);
+              else navigate("/manage");
+            }}
+            className="text-amber-900 underline"
+          >
+            ← Back
+          </button>
         </p>
       )}
     </div>

@@ -7,6 +7,15 @@ class BookLibrary < ApplicationRecord
   has_many :borrowers, dependent: :destroy
 
   validates :name, presence: true
+  # Caps the app owner may set per library; nil means no
+  # limit. Enforced where books and member records are made.
+  validates :max_books, :max_members, numericality: { only_integer: true, greater_than_or_equal_to: 1, allow_nil: true }
+
+  # A suspended library is out of play: invisible to its
+  # members, unmanageable by its librarian, deleted never.
+  def suspended?
+    suspended_at.present?
+  end
 
   # Phase 1 of the multi-library design (see the design note):
   # exactly one library exists, and this is how the app finds it.

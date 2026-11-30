@@ -12,6 +12,7 @@ function Profile() {
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
   const [joinInvites, setJoinInvites] = useState([]);
+  const [ownerInvites, setOwnerInvites] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
   const [joinError, setJoinError] = useState("");
 
@@ -28,6 +29,17 @@ function Profile() {
 
   useEffect(() => {
     if (currentUser && !currentUser.borrower_id) fetchMembership();
+  }, [currentUser]);
+
+  const fetchOwnerInvites = () => {
+    fetch("/owner_invites.json")
+      .then((res) => (res.ok ? res.json() : { owner_invites: [] }))
+      .then((data) => setOwnerInvites(data.owner_invites || []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (currentUser) fetchOwnerInvites();
   }, [currentUser]);
 
   const actOnInvite = async (id, action) => {
@@ -51,6 +63,30 @@ function Profile() {
       setJoinError("Something went wrong.");
     }
   };
+
+  const actOnOwnerInvite = async (id, action) => {
+    setJoinError("");
+    try {
+      const res = await fetch(`/owner_invites/${id}/${action}.json`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setJoinError(data.error || "Something went wrong.");
+        return;
+      }
+      if (action === "accept") {
+        window.location.reload();
+        return;
+      }
+      fetchOwnerInvites();
+    } catch (err) {
+      setJoinError("Something went wrong.");
+    }
+  };
+
+  const pendingOwnerInvite = ownerInvites.find((i) => i.status === "pending");
 
   const askToJoin = async () => {
     setJoinError("");
@@ -184,6 +220,26 @@ function Profile() {
           </div>
         </dl>
       </div>
+
+      {pendingOwnerInvite && (
+        <div className="bg-white rounded shadow p-6 mb-6">
+          <h2 className="text-2xl font-bold mb-4">A library of your own</h2>
+          <p className="font-medium">You've been invited to become a librarian.</p>
+          <p className="text-sm text-gray-600 mt-1">
+            Accepting creates your own library, with you as its librarian. You can fill
+            it with books and invite your own members.
+          </p>
+          <div className="flex gap-2 mt-4">
+            <button onClick={() => actOnOwnerInvite(pendingOwnerInvite.id, "accept")} className="px-4 py-2 bg-amber-800 text-amber-50 rounded hover:bg-amber-900 font-medium">
+              Accept and create my library
+            </button>
+            <button onClick={() => actOnOwnerInvite(pendingOwnerInvite.id, "decline")} className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 font-medium">
+              Decline
+            </button>
+          </div>
+          {joinError && <p className="text-sm text-red-700 mt-2">{joinError}</p>}
+        </div>
+      )}
 
       {currentUser && !currentUser.borrower_id && (
         <div className="bg-white rounded shadow p-6 mb-6">

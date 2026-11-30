@@ -19,6 +19,14 @@ function EditBook() {
 
   const pageHeading = id ? "Edit Book" : "Add New Book";
 
+  // Cancel returns to wherever the editor came from (the book's
+  // page, the catalogue, Manage). A fresh landing on this form
+  // falls back to the catalogue.
+  const handleBack = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate("/books");
+  };
+
   const [olSuggestion, setOlSuggestion] = useState(null);
   const [olNote, setOlNote] = useState(null);
   const [olChecking, setOlChecking] = useState(false);
@@ -164,9 +172,10 @@ function EditBook() {
         }
         return data;
       })
-      .then(() => {
+      .then((data) => {
         alert(`Book ${book.id ? "updated" : "created"} successfully!`);
-        navigate("/books");
+        const savedId = book.id || data.id;
+        navigate(savedId ? `/books/${savedId}` : "/books");
       })
       .catch((err) => {
         console.error("Error saving book:", err);
@@ -314,7 +323,7 @@ function EditBook() {
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 sm:gap-3 mt-4 sm:mt-6">
         <button
           className="w-full sm:w-auto px-4 py-2 text-sm sm:text-base bg-gray-300 text-gray-700 rounded hover:bg-gray-400"
-          onClick={() => navigate("/books")}
+          onClick={handleBack}
         >
           Cancel
         </button>

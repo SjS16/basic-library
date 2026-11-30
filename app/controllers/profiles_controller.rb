@@ -42,7 +42,7 @@ class ProfilesController < ApplicationController
       return render json: { error: "Only the owner can do that." }, status: :forbidden
     end
 
-    current_user.activate_membership!
+    current_user.activate_membership!(library: current_user.owned_library || current_library)
     render json: { ok: true, borrower_id: current_user.borrower_id }
   end
 

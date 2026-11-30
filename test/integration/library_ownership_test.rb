@@ -28,18 +28,7 @@ class LibraryOwnershipTest < ActionDispatch::IntegrationTest
     assert_equal "Renamed", @second_book.reload.title
   end
 
-  test "adding books and readers follows the library in play" do
-    post "/libraries/switch", params: { library_id: @main.id }, as: :json
-    assert_no_difference "Book.count" do
-      post books_path, params: { book: { title: "Snuck In", author: "Some Author" } }
-    end
-    assert_redirected_to root_path
-    assert_no_difference "Borrower.count" do
-      post borrowers_path, params: { borrower: { name: "Snuck In" } }
-    end
-    assert_redirected_to root_path
-
-    post "/libraries/switch", params: { library_id: @second.id }, as: :json
+  test "adding books and readers anchors to the library the account owns" do
     assert_difference "Book.count", 1 do
       post books_path, params: { book: { title: "Properly Added", author: "Some Author" } }
     end
@@ -48,6 +37,21 @@ class LibraryOwnershipTest < ActionDispatch::IntegrationTest
       post borrowers_path, params: { borrower: { name: "Second Reader" } }
     end
     assert_equal @second, Borrower.find_by(name: "Second Reader").book_library
+  end
+
+  test "a member with no library of their own cannot add books or readers" do
+    member_only = User.create!(name: "Member Only", email_address: "memberonly@example.com", password: "password")
+    member_only.activate_membership!(library: @main)
+    sign_in_as(member_only)
+
+    assert_no_difference "Book.count" do
+      post books_path, params: { book: { title: "Snuck In", author: "Some Author" } }
+    end
+    assert_redirected_to root_path
+    assert_no_difference "Borrower.count" do
+      post borrowers_path, params: { borrower: { name: "Snuck In" } }
+    end
+    assert_redirected_to root_path
   end
 
   test "a member cannot check out books in a library they only belong to" do
@@ -69,19 +73,23 @@ class LibraryOwnershipTest < ActionDispatch::IntegrationTest
     assert_empty JSON.parse(response.body)["borrow_requests"]
   end
 
-  test "membership approvals and /me follow the library in play" do
-    join = MembershipRequest.create!(user: User.create!(name: "Hopeful", email_address: "hopeful@example.com", password: "password"))
+  test "membership approvals require owning the library the request names, and /me reports the home library" do
+    hopeful = User.create!(name: "Hopeful", email_address: "hopeful@example.com", password: "password")
+    join_main = MembershipRequest.create!(user: hopeful, book_library: @main)
 
-    post "/libraries/switch", params: { library_id: @main.id }, as: :json
-    post approve_membership_request_path(join), as: :json
+    post approve_membership_request_path(join_main), as: :json
     assert_response :redirect
-    assert join.reload.pending?
+    assert join_main.reload.pending?
 
     get "/me.json"
-    assert_equal false, JSON.parse(response.body)["current_library_owner"]
+    payload = JSON.parse(response.body)
+    assert_equal true, payload["current_library_owner"]
+    assert_equal @second.id, payload["current_library_id"]
 
-    post "/libraries/switch", params: { library_id: @second.id }, as: :json
-    get "/me.json"
-    assert_equal true, JSON.parse(response.body)["current_library_owner"]
+    join_second = MembershipRequest.create!(user: hopeful, book_library: @second)
+    post approve_membership_request_path(join_second), as: :json
+    assert_response :success
+    assert join_second.reload.approved?
+    assert hopeful.member_of?(@second)
   end
 end

@@ -4,15 +4,16 @@ class BorrowRequestsController < ApplicationController
 
   # GET /borrow_requests — HTML loads the React app; JSON feeds it.
   # The owner of the library in play sees its requests (this is
-  # their notification queue); a member sees only their own.
+  # their notification queue); a member sees their own requests
+  # across every library they belong to.
   def index
     respond_to do |format|
       format.html { render template: "home/index" }
       format.json do
         requests = if current_library_owner?
                      BorrowRequest.joins(:book).where(books: { book_library_id: current_library.id }).includes(:borrower, :book).recent_first
-        elsif current_user&.borrower
-                     current_user.borrower.borrow_requests.includes(:book).recent_first
+        elsif current_user
+                     BorrowRequest.where(borrower_id: current_user.member_record_ids).includes(:book).recent_first
         else
                      BorrowRequest.none
         end
@@ -22,10 +23,13 @@ class BorrowRequestsController < ApplicationController
   end
 
   # POST /borrow_requests.json — a member asks to borrow a book.
+  # The request stands behind the member record in the book's
+  # own library, so standing and the loan land in that library.
   def create
-    borrower = current_user&.borrower
+    book = Book.find_by(id: borrow_request_params[:book_id])
+    borrower = book && current_user&.borrower_for(book.book_library)
     unless borrower
-      return render json: { error: "Your account is not linked to a member record." }, status: :forbidden
+      return render json: { error: "You are not a member of that book's library yet." }, status: :forbidden
     end
 
     @borrow_request = borrower.borrow_requests.build(borrow_request_params)
@@ -48,6 +52,7 @@ class BorrowRequestsController < ApplicationController
 
     loan = @borrow_request.borrower.loans.build(
       book: @borrow_request.book,
+      borrow_request: @borrow_request,
       checked_out_at: Time.current,
       due_date: 2.weeks.from_now
     )
@@ -74,7 +79,7 @@ class BorrowRequestsController < ApplicationController
 
   # POST /borrow_requests/:id/cancel — the requesting member (or owner).
   def cancel
-    unless current_user&.owns?(@borrow_request.book.book_library) || current_user&.borrower == @borrow_request.borrower
+    unless current_user&.owns?(@borrow_request.book.book_library) || current_user&.member_record_ids&.include?(@borrow_request.borrower_id)
       return render json: { error: "You can only cancel your own requests." }, status: :forbidden
     end
     unless @borrow_request.pending?

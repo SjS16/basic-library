@@ -10,7 +10,7 @@ class MembershipInvitesController < ApplicationController
       format.html { render template: "home/index" }
       format.json do
         invites = if current_library_owner?
-                    MembershipInvite.includes(:user).recent_first
+                    owner_scope.includes(:user).recent_first
         else
                     current_user.membership_invites.recent_first
         end
@@ -29,11 +29,11 @@ class MembershipInvitesController < ApplicationController
     if user.nil?
       return render json: { error: "No account uses that email yet. Send them the invite link instead; they will be added when they sign up." }, status: :unprocessable_entity
     end
-    if user.borrower_id.present?
+    if user.member_of?(current_library)
       return render json: { error: "#{email} is already a member of this library." }, status: :unprocessable_entity
     end
 
-    invite = user.membership_invites.build
+    invite = user.membership_invites.build(book_library: current_library)
 
     if invite.save
       render json: invite_json(invite), status: :created
@@ -47,7 +47,7 @@ class MembershipInvitesController < ApplicationController
     return render json: { error: "This invite belongs to another account." }, status: :forbidden unless @invite.user == current_user
     return render json: { error: "This invite is no longer open." }, status: :unprocessable_entity unless @invite.pending?
 
-    current_user.activate_membership!(notify_owner: true)
+    current_user.activate_membership!(library: @invite.book_library, notify_owner: true)
     @invite.update!(status: :accepted)
     render json: invite_json(@invite)
   end
@@ -62,6 +62,17 @@ class MembershipInvitesController < ApplicationController
   end
 
   private
+
+  # The owner's list: invites naming a library they own.
+  # Invites written before invites carried a library (a nil
+  # library) were about the original library, so its owner
+  # still sees them.
+  def owner_scope
+    owned = current_user.owned_library
+    scope = MembershipInvite.where(book_library: owned)
+    scope = scope.or(MembershipInvite.where(book_library: nil)) if owned == BookLibrary.default_library
+    scope
+  end
 
   def set_invite
     @invite = MembershipInvite.find(params[:id])

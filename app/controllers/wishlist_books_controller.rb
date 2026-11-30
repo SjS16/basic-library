@@ -47,7 +47,7 @@ class WishlistBooksController < ApplicationController
   # Adding to a list is the member's own job. The owner's role on a
   # member's page is lending, not list-keeping.
   def require_borrower_self
-    return if current_user&.borrower == @borrower
+    return if current_user && (@borrower.user_id == current_user.id || current_user.borrower == @borrower)
 
     render json: { error: "Only the member can add books to their own list." }, status: :forbidden
   end

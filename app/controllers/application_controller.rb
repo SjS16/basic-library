@@ -8,7 +8,20 @@ class ApplicationController < ActionController::Base
 
   helper_method :current_user, :owner?, :current_library, :accessible_libraries, :current_library_owner?
 
+  # A record that fails validation inside a bang save (a
+  # library cap reached during a join approval, say) answers
+  # with the record's own messages instead of an error page.
+  rescue_from ActiveRecord::RecordInvalid, with: :render_record_invalid
+
   private
+
+  def render_record_invalid(exception)
+    message = exception.record.errors.full_messages.to_sentence
+    respond_to do |format|
+      format.html { redirect_back fallback_location: root_path, alert: message }
+      format.json { render json: { error: message }, status: :unprocessable_entity }
+    end
+  end
 
   def current_user
     Current.session&.user
@@ -18,28 +31,23 @@ class ApplicationController < ActionController::Base
     current_user&.owner? || false
   end
 
-  # Phase 2 of multi-library: the library in play is resolved from
-  # the signed-in account — a library the account picked with the
-  # switcher first, then the library it owns, then the one its
-  # member record belongs to. The default library remains the
-  # fallback for signed-out pages and brand-new installs. While
-  # only one library exists every path lands on the same record.
+  # The account's home library: the one it owns, else the one
+  # its primary member record belongs to, else the default
+  # library (the fallback for signed-out pages and brand-new
+  # installs). Phase 3 retired the library switcher: pages that
+  # manage a library anchor here, and browsing spans every
+  # accessible library instead of the one in play.
   def current_library
     @current_library ||=
-      session_library ||
-      current_user&.owned_library ||
-      current_user&.borrower&.book_library ||
+      usable_library(current_user&.owned_library) ||
+      usable_library(current_user&.borrower&.book_library) ||
       BookLibrary.default_library
   end
 
-  # The library the account chose with the switcher, kept in the
-  # session. It only ever resolves inside the account's accessible
-  # libraries, so a stale or tampered choice opens nothing.
-  def session_library
-    chosen_id = session[:library_id]
-    return nil if chosen_id.blank?
-
-    accessible_libraries.find_by(id: chosen_id)
+  # A suspended library anchors nothing until the app owner
+  # brings it back.
+  def usable_library(library)
+    library unless library&.suspended?
   end
 
   # Every library the signed-in account may see. Record lookups
@@ -72,7 +80,7 @@ class ApplicationController < ActionController::Base
   end
 
   def require_owner_of(library)
-    return if current_user.present? && library&.owner_id == current_user.id
+    return if current_user.present? && library&.owner_id == current_user.id && !library.suspended?
 
     redirect_to root_path, alert: "That part of the library is for its owner only."
   end

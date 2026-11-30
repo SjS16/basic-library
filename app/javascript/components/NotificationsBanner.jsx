@@ -31,13 +31,26 @@ function NotificationsBanner() {
     }
   };
 
+  // A member's name links to their page only for a viewer
+  // who can open member pages: the library's owner, or the
+  // member themself. Anyone else would be bounced home by
+  // the page guard, so for them the name is simply text.
+  const BorrowerName = ({ borrower }) =>
+    currentUser?.current_library_owner || borrower.id === currentUser?.borrower_id ? (
+      <Link to={`/borrowers/${borrower.id}`} className="font-semibold underline hover:no-underline">
+        {borrower.name}
+      </Link>
+    ) : (
+      <span className="font-semibold">{borrower.name}</span>
+    );
+
   if (!currentUser || notifications.length === 0) return null;
 
   return (
     <div className="space-y-2 mb-4">
       {notifications.map((n) => (
-        <div key={n.id} className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="flex-1 text-sm text-blue-900">
+        <div key={n.id} className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-300 rounded-lg">
+          <p className="flex-1 text-sm text-amber-950">
             {n.kind === "wishlist_book_arrived" && n.book ? (
               <>
                 📚{" "}
@@ -49,17 +62,13 @@ function NotificationsBanner() {
             ) : n.kind === "member_joined" && n.borrower ? (
               <>
                 👋{" "}
-                <Link to={`/borrowers/${n.borrower.id}`} className="font-semibold underline hover:no-underline">
-                  {n.borrower.name}
-                </Link>{" "}
+                <BorrowerName borrower={n.borrower} />{" "}
                 just joined your library.
               </>
             ) : n.kind === "borrow_request_received" && n.borrower && n.book ? (
               <>
                 📩{" "}
-                <Link to={`/borrowers/${n.borrower.id}`} className="font-semibold underline hover:no-underline">
-                  {n.borrower.name}
-                </Link>{" "}
+                <BorrowerName borrower={n.borrower} />{" "}
                 requested to borrow{" "}
                 <Link to={`/books/${n.book.id}`} className="font-semibold underline hover:no-underline">
                   {n.book.title}
@@ -85,9 +94,7 @@ function NotificationsBanner() {
             ) : n.kind === "book_recommended" && n.borrower && n.book ? (
               <>
                 💌{" "}
-                <Link to={`/borrowers/${n.borrower.id}`} className="font-semibold underline hover:no-underline">
-                  {n.borrower.name}
-                </Link>{" "}
+                <BorrowerName borrower={n.borrower} />{" "}
                 recommended{" "}
                 <Link to={`/books/${n.book.id}`} className="font-semibold underline hover:no-underline">
                   {n.book.title}
@@ -97,9 +104,7 @@ function NotificationsBanner() {
             ) : n.kind === "recommendation_accepted" && n.borrower && n.book ? (
               <>
                 ✅{" "}
-                <Link to={`/borrowers/${n.borrower.id}`} className="font-semibold underline hover:no-underline">
-                  {n.borrower.name}
-                </Link>{" "}
+                <BorrowerName borrower={n.borrower} />{" "}
                 added{" "}
                 <Link to={`/books/${n.book.id}`} className="font-semibold underline hover:no-underline">
                   {n.book.title}
@@ -112,7 +117,7 @@ function NotificationsBanner() {
           </p>
           <button
             onClick={() => dismiss(n.id)}
-            className="text-blue-900 hover:text-blue-950 font-bold leading-none flex-shrink-0"
+            className="text-amber-900 hover:text-amber-950 font-bold leading-none flex-shrink-0"
             aria-label="Dismiss notification"
           >
             ✕

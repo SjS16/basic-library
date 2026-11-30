@@ -62,7 +62,7 @@ class ReadingStatus < ApplicationRecord
     Book.in_library.where(book_library_id: libraries.select(:id)).includes(:book_library)
         .select { |copy| same_book?(copy) }
         .sort_by { |copy| [ copy.available? ? 0 : 1, copy.book_library.name.to_s.downcase ] }
-        .map { |copy| { book_id: copy.id, library_id: copy.book_library_id, library_name: copy.book_library.name, available: copy.available } }
+        .map { |copy| { book_id: copy.id, library_id: copy.book_library_id, library_name: copy.book_library.name, available: copy.available, cover_url: copy.cover_url, title: copy.title, author: copy.author } }
   end
 
   # Helper to get status badge info
@@ -77,7 +77,11 @@ class ReadingStatus < ApplicationRecord
   private
 
   def assign_user_from_borrower
-    self.user ||= borrower&.user
+    # The member record's account, by either link: the record
+    # carries user_id, and the account's primary-record link
+    # (users.borrower_id, read as borrower.account) names the
+    # same account for records that predate the move.
+    self.user ||= borrower&.user || borrower&.account
   end
 
   # The same book, for list-matching purposes: a shared ISBN is

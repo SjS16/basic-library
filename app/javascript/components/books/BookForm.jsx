@@ -73,6 +73,30 @@ function BookForm({ book, onChange }) {
         />
       </FormField>
 
+      <FormField label="Condition (optional):">
+        <select
+          value={book.condition || ""}
+          onChange={(e) => handleChange("condition", e.target.value)}
+          className="w-full p-2 text-sm sm:text-base border rounded mb-3 sm:mb-4 bg-white"
+        >
+          <option value="">Not noted</option>
+          <option value="Like new">Like new</option>
+          <option value="Good">Good</option>
+          <option value="Well loved">Well loved</option>
+          <option value="Fragile">Fragile</option>
+        </select>
+      </FormField>
+
+      <FormField label="Condition note (optional):">
+        <input
+          type="text"
+          value={book.condition_note || ""}
+          onChange={(e) => handleChange("condition_note", e.target.value)}
+          placeholder="e.g. loose spine, coffee stain on page 40"
+          className="w-full p-2 text-sm sm:text-base border rounded mb-3 sm:mb-4"
+        />
+      </FormField>
+
       <div className="flex items-center mb-3 sm:mb-4">
         <label className="flex items-center cursor-pointer">
           <input

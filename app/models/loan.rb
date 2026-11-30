@@ -1,6 +1,9 @@
 class Loan < ApplicationRecord
   belongs_to :borrower
   belongs_to :book
+  # The request this loan came from, when it came from one.
+  # Direct lends by the owner have none.
+  belongs_to :borrow_request, optional: true
 
   validates :checked_out_at, :due_date, presence: true
   validate :borrower_can_checkout, on: :create
@@ -37,6 +40,12 @@ class Loan < ApplicationRecord
   # Return the book
   def return_book!
     update(returned_at: Time.current)
+  end
+
+  # The borrower has physically collected the book. Approval
+  # checks a book out on paper; this is the handover itself.
+  def mark_picked_up!
+    update!(picked_up_at: Time.current)
   end
 
   private

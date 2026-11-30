@@ -47,7 +47,7 @@ class ReadingStatusesController < ApplicationController
   # rating, and removing are all theirs. The owner's role on a
   # member's page is lending, not list-keeping.
   def require_borrower_self
-    return if current_user&.borrower == @borrower
+    return if current_user && (@borrower.user_id == current_user.id || current_user.borrower == @borrower)
 
     respond_to do |format|
       format.html { redirect_to @borrower, alert: "Only the member can change their own reading list." }

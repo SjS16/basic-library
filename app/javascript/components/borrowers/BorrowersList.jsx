@@ -105,7 +105,7 @@ function BorrowersList() {
 
   const getStandingColor = (standing) => {
     if (standing >= 90) return "green";
-    if (standing >= 70) return "blue";
+    if (standing >= 70) return "amber";
     if (standing >= 50) return "yellow";
     if (standing >= 30) return "orange";
     return "red";
@@ -115,7 +115,7 @@ function BorrowersList() {
     const color = getStandingColor(standing);
     const colorClasses = {
       green: "bg-green-100 text-green-800",
-      blue: "bg-blue-100 text-blue-800",
+      amber: "bg-amber-100 text-amber-800",
       yellow: "bg-yellow-100 text-yellow-800",
       orange: "bg-orange-100 text-orange-800",
       red: "bg-red-100 text-red-800",
@@ -267,17 +267,17 @@ function BorrowersList() {
           {pageBorrowers.map((borrower) => (
             <div
               key={borrower.id}
-              className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow duration-200 overflow-hidden border border-gray-100"
+              className="bg-white rounded-lg shadow hover:shadow-lg transition-shadow duration-200 overflow-hidden border border-gray-100"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 sm:p-6">
                 <div className="flex items-center gap-3 sm:gap-6">
-                  <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xl sm:text-2xl font-bold shadow-lg flex-shrink-0">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 bg-gradient-to-br from-amber-700 to-amber-900 rounded-full flex items-center justify-center text-amber-50 text-xl sm:text-2xl font-bold shadow flex-shrink-0">
                     {borrower.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link
                       to={`/borrowers/${borrower.id}`}
-                      className="text-lg sm:text-xl font-bold text-gray-900 hover:text-blue-600 transition-colors block truncate"
+                      className="text-lg sm:text-xl font-bold text-gray-900 hover:text-amber-800 transition-colors block truncate"
                     >
                       {borrower.name}
                     </Link>
@@ -300,7 +300,7 @@ function BorrowersList() {
                   
                   <Link
                     to={`/borrowers/${borrower.id}`}
-                    className="px-3 sm:px-4 py-2 text-sm sm:text-base text-blue-600 hover:bg-blue-50 rounded-lg transition-colors font-medium whitespace-nowrap"
+                    className="px-3 sm:px-4 py-2 text-sm sm:text-base text-amber-800 hover:bg-amber-50 rounded-lg transition-colors font-medium whitespace-nowrap"
                   >
                     <span className="hidden sm:inline">View Details →</span>
                     <span className="sm:hidden">View →</span>

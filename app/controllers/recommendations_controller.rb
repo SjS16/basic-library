@@ -9,17 +9,12 @@ class RecommendationsController < ApplicationController
     respond_to do |format|
       format.html { render template: "home/index" }
       format.json do
-        borrower = current_user&.borrower
-        received = if borrower
-                     borrower.recommendations_received.pending.includes(:book, :recommender).recent_first
-        else
-                     Recommendation.none
-        end
-        sent = if borrower
-                 borrower.recommendations_sent.includes(:book, :recipient).recent_first
-        else
-                 Recommendation.none
-        end
+        # Received and sent span every member record the
+        # account holds: a recommendation addressed to the
+        # record in Maya's library is still this account's.
+        record_ids = current_user ? current_user.member_record_ids : []
+        received = Recommendation.where(recipient_id: record_ids).pending.includes(:book, :recommender).recent_first
+        sent = Recommendation.where(recommender_id: record_ids).includes(:book, :recipient).recent_first
         render json: {
           recommendations: received.map { |r| recommendation_json(r) },
           sent: sent.map { |r| recommendation_json(r) }
@@ -28,26 +23,42 @@ class RecommendationsController < ApplicationController
     end
   end
 
-  # GET /recommendations/recipients.json — who the signed-in member
-  # can recommend a book to: every other member, by name.
+  # GET /recommendations/recipients.json — who the signed-in
+  # member can recommend a book to. With a book in hand (the
+  # book-page door passes its id), the pool is the fellow
+  # members of the BOOK's library: a recommendation lives
+  # inside one library, the one the book belongs to, never
+  # the recommender's home library by accident. The book's
+  # owner leaves the list when the book is a real holding:
+  # there is no sense recommending a book to the person who
+  # already owns it.
   def recipients
-    borrower = current_user&.borrower
-    unless borrower
+    unless current_user && current_user.member_record_ids.any?
       return render json: { error: "Your account is not linked to a member record." }, status: :forbidden
     end
 
-    # Fellow members of the recommender's own library only: a
-    # library's membership is not visible outside it.
-    others = Borrower.where(book_library_id: borrower.book_library_id).where.not(id: borrower.id).order(:name)
-    # When the book is known (the book-page door passes its id),
-    # the book's owner leaves the list: there is no sense
-    # recommending a book to the person who already owns it.
     if params[:book_id].present?
-      book = borrower.book_library.books.find_by(id: params[:book_id])
-      owner_borrower = book.book_library.owner&.borrower if book&.in_library?
-      others = others.where.not(id: owner_borrower.id) if owner_borrower
+      book = Book.where(book_library_id: accessible_libraries.select(:id)).find_by(id: params[:book_id])
+      return render json: { recipients: [] } unless book
+
+      recommender = current_user.borrower_for(book.book_library)
+      return render json: { recipients: [] } unless recommender
+
+      others = Borrower.where(book_library_id: book.book_library_id).where.not(id: recommender.id).order(:name)
+      if book.in_library?
+        owner_record = book.book_library.owner&.borrower_for(book.book_library)
+        others = others.where.not(id: owner_record.id) if owner_record
+      end
+      return render json: { recipients: others.map { |b| { id: b.id, name: b.name, library_name: book.book_library.name } } }
     end
-    render json: { recipients: others.map { |b| { id: b.id, name: b.name } } }
+
+    # No book in hand: everyone the recommender shares a
+    # library with, each tagged with the library the
+    # recommendation would live in.
+    others = Borrower.where(book_library_id: accessible_libraries.select(:id))
+                     .where.not(id: current_user.member_record_ids)
+                     .includes(:book_library).order(:name)
+    render json: { recipients: others.map { |b| { id: b.id, name: b.name, library_name: b.book_library&.name } } }
   end
 
   # POST /recommendations.json — a member recommends a book to
@@ -56,8 +67,7 @@ class RecommendationsController < ApplicationController
   # and created as a wishlist record when nobody owns it yet, so
   # accepting it later plugs into the usual wish machinery.
   def create
-    recommender = current_user&.borrower
-    unless recommender
+    unless current_user && current_user.member_record_ids.any?
       return render json: { error: "Your account is not linked to a member record." }, status: :forbidden
     end
 
@@ -65,22 +75,31 @@ class RecommendationsController < ApplicationController
     unless recipient
       return render json: { error: "Pick someone to recommend this book to." }, status: :unprocessable_entity
     end
-    if recipient == recommender
-      return render json: { error: "You cannot recommend a book to yourself." }, status: :unprocessable_entity
-    end
-    if recipient.book_library_id != recommender.book_library_id
-      return render json: { error: "You can only recommend books to members of your own library." }, status: :unprocessable_entity
-    end
 
-    book = resolve_book
+    book = resolve_book(recipient)
     unless book
       return render json: { error: @resolve_error || "That book could not be found." }, status: :unprocessable_entity
+    end
+
+    # The recommendation lives in the book's library. The
+    # recommender is the account's record in THAT library,
+    # and the recipient must be a fellow member of it: the
+    # pairing is by the book, never by anybody's home record.
+    recommender = current_user.borrower_for(book.book_library)
+    unless recommender
+      return render json: { error: "You are not a member of that book's library yet." }, status: :unprocessable_entity
+    end
+    if recipient.book_library_id != book.book_library_id
+      return render json: { error: "You can only recommend a book to a fellow member of its own library." }, status: :unprocessable_entity
+    end
+    if recipient == recommender
+      return render json: { error: "You cannot recommend a book to yourself." }, status: :unprocessable_entity
     end
 
     # A book the library owns belongs to the library's owner;
     # recommending it to them would recommend them their own
     # book. A wishlist title nobody owns yet is fair game.
-    if book.in_library? && book.book_library&.owner&.borrower == recipient
+    if book.in_library? && book.book_library&.owner&.borrower_for(book.book_library) == recipient
       return render json: { error: "#{recipient.name} owns this book; it is already theirs." }, status: :unprocessable_entity
     end
 
@@ -145,7 +164,7 @@ class RecommendationsController < ApplicationController
   end
 
   def require_recipient
-    return if current_user&.borrower == @recommendation.recipient
+    return if current_user && current_user.member_record_ids.include?(@recommendation.recipient_id)
 
     render json: { error: "Only the person it was recommended to can decide on it." }, status: :forbidden
   end
@@ -153,7 +172,7 @@ class RecommendationsController < ApplicationController
   # The book-page door passes a record id; the search door passes
   # title and author, plus ISBN and cover when the pick came from
   # Open Library. Matching mirrors the title-request flow.
-  def resolve_book
+  def resolve_book(recipient)
     if params.dig(:book, :id).present?
       book = book_scope.find_by(id: params.dig(:book, :id))
       @resolve_error = "That book could not be found." unless book
@@ -171,10 +190,14 @@ class RecommendationsController < ApplicationController
     book = find_book(isbn, title, author)
     return book if book
 
+    # A title nobody owns yet becomes a wishlist record in
+    # the RECIPIENT's library: the recommendation is for
+    # them, and accepting it later plugs into their own
+    # library's wish machinery.
     book = Book.new(title: title, author: author, isbn: isbn.presence,
                     cover_url: params.dig(:book, :cover_url).to_s.strip.presence,
                     in_library: false, available: false,
-                    book_library: current_user&.borrower&.book_library)
+                    book_library: recipient&.book_library || current_user&.borrower&.book_library)
     unless book.save
       @resolve_error = book.errors.full_messages.to_sentence
       return nil

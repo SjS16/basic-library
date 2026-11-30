@@ -36,12 +36,36 @@ class BooksController < ApplicationController
         # Include who currently has the book, so its page can link
         # to that member.
         loan = @book.current_loan
+        loan_json = loan&.as_json(
+          only: [ :id, :due_date, :checked_out_at ],
+          include: { borrower: { only: [ :id, :name ] } }
+        )
+        if loan_json
+          loan_json["picked_up_at"] = loan.picked_up_at
+          can_mark = current_user && loan.picked_up_at.nil? &&
+                     (current_user.owns_library?(@book.book_library) ||
+                      current_user.member_record_ids.include?(loan.borrower_id))
+          loan_json["can_mark_pickup"] = !!can_mark
+        end
         ratings = @book.reading_statuses.read.where.not(rating: nil)
         render json: @book.as_json.merge(
-          "current_loan" => loan&.as_json(
-            only: [ :id, :due_date, :checked_out_at ],
-            include: { borrower: { only: [ :id, :name ] } }
-          ),
+          # Whether the signed-in account owns the library THIS
+          # book belongs to. The book page gates its edit, lend
+          # and return controls on this, never on the account's
+          # home library: owning one library confers nothing in
+          # another.
+          "owned_by_current_user" => current_user&.owns?(@book.book_library) || false,
+          # Raw ownership and suspension, so the page can offer
+          # return recording (which stays open) without the
+          # management controls (which do not) while the
+          # library is suspended.
+          "library_owned_by_current_user" => current_user&.owns_library?(@book.book_library) || false,
+          "library_suspended" => @book.book_library&.suspended? || false,
+          "my_request" => my_request_json(@book),
+          "owner_copies" => owner_copies_json(@book),
+          "lending_timeline" => lending_timeline_json(@book),
+          "my_recommendations" => my_recommendations_json(@book),
+          "current_loan" => loan_json,
           # What members who finished it thought of it, so readers
           # can choose their next book by it.
           "member_rating" => {
@@ -139,6 +163,10 @@ class BooksController < ApplicationController
     # else's library answers 404, as if it were not there.
     def set_book
       allowed_ids = accessible_libraries.ids | [ current_library.id ]
+      # A suspended library's librarian can still open its book
+      # pages, to record returns and nothing else.
+      owned = current_user&.owned_library
+      allowed_ids |= [ owned.id ] if owned&.suspended?
       @book = Book.where(book_library_id: allowed_ids).find(params[:id])
     end
 
@@ -148,8 +176,175 @@ class BooksController < ApplicationController
       require_owner_of(@book.book_library)
     end
 
+    # The signed-in account's live request for this book, if
+    # any, whichever of its member records made it. The book
+    # page reads this rather than the requests list, whose
+    # owner-or-member split cannot see a member who also owns
+    # a different library.
+    def my_request_json(book)
+      return nil unless current_user
+
+      request = BorrowRequest.where(borrower_id: current_user.member_record_ids, book_id: book.id)
+                             .where(status: %i[ pending approved ])
+                             .recent_first.first
+      request&.as_json(only: [ :id, :status ])
+    end
+
+    # Friends who own this book: every other copy of the same
+    # work held by a different librarian in a library the
+    # signed-in account can reach. A work matches by ISBN when
+    # both copies carry one, and by title and author otherwise
+    # (and title and author also catch a second edition with a
+    # different ISBN). The viewer's own copies are not friends.
+    def owner_copies_json(book)
+      return [] unless current_user
+
+      scope = Book.in_library.where(book_library_id: accessible_libraries.select(:id))
+                  .includes(book_library: :owner)
+      title_match = scope.where("LOWER(title) = ? AND LOWER(COALESCE(author, '')) = ?",
+                                book.title.to_s.strip.downcase, book.author.to_s.strip.downcase)
+      copies = book.isbn.present? ? scope.where(isbn: book.isbn).or(title_match) : title_match
+
+      copies.filter_map do |copy|
+        owner = copy.book_library&.owner
+        next if owner.nil? || owner.id == current_user.id
+
+        loan = copy.current_loan
+        status = if loan then "borrowed"
+                 elsif copy.available then "available"
+                 else "checked_out"
+                 end
+        {
+          "book_id" => copy.id,
+          "owner_id" => owner.id,
+          "owner_name" => owner.name.presence || owner.email_address,
+          "library_id" => copy.book_library_id,
+          "library_name" => copy.book_library&.name,
+          "available" => status == "available",
+          "status" => status,
+          "status_label" => { "available" => "Available", "borrowed" => "Borrowed", "checked_out" => "Checked out" }[status],
+          "current_copy" => copy.id == book.id
+        }
+      end.sort_by { |entry| [ entry["available"] ? 0 : 1, entry["owner_name"].downcase ] }
+    end
+
+    # The lending story of this copy, oldest first: requests,
+    # decisions, pickups, due dates and returns, told in words
+    # relative to the viewer ("You accepted", "Sam picked it
+    # up"). Only the librarian who owns the copy and the
+    # borrower in each episode can see it; anyone else gets
+    # nothing, so a book page never tells tales about members
+    # to other members.
+    def lending_timeline_json(book)
+      return [] unless current_user
+
+      viewer_owner = current_user.owns_library?(book.book_library)
+      my_record_ids = current_user.member_record_ids
+      requests = book.borrow_requests.includes(:borrower).order(:created_at).to_a
+      loans = book.loans.includes(:borrower, :borrow_request).order(:checked_out_at).to_a
+
+      paired_ids = loans.map(&:borrow_request_id).compact
+      episodes = loans.map do |loan|
+        request = loan.borrow_request
+        if request.nil?
+          # Loans approved before loans carried their request
+          # pair by borrower and the approval moment instead.
+          request = requests.find do |candidate|
+            candidate.approved? && candidate.borrower_id == loan.borrower_id &&
+              !paired_ids.include?(candidate.id) &&
+              (loan.created_at - candidate.updated_at).abs <= 2.minutes
+          end
+          paired_ids << request.id if request
+        end
+        { loan: loan, request: request }
+      end
+      requests.each do |request|
+        episodes << { loan: nil, request: request } unless paired_ids.include?(request.id)
+      end
+
+      events = []
+      episodes.each do |episode|
+        loan = episode[:loan]
+        request = episode[:request]
+        borrower = (loan || request).borrower
+        next unless viewer_owner || my_record_ids.include?(borrower.id)
+
+        mine = my_record_ids.include?(borrower.id)
+        name = borrower.name
+        if request
+          events << timeline_event("requested", request.created_at,
+                                   mine ? "You requested this book." : "#{name} requested #{viewer_owner ? 'your' : 'this'} book.")
+          case request.status
+          when "approved"
+            events << timeline_event("accepted", request.updated_at,
+                                     viewer_owner ? "You accepted." : (mine ? "Your request was accepted." : "Request accepted."))
+          when "declined"
+            events << timeline_event("declined", request.updated_at,
+                                     viewer_owner ? "You declined the request." : (mine ? "Your request was declined." : "Request declined."))
+          when "cancelled"
+            events << timeline_event("cancelled", request.updated_at,
+                                     mine ? "You cancelled the request." : "#{name} cancelled the request.")
+          end
+        end
+        next unless loan
+
+        if request
+          if loan.picked_up_at
+            events << timeline_event("picked_up", loan.picked_up_at,
+                                     mine ? "You picked it up." : "#{name} picked it up.")
+          end
+        else
+          events << timeline_event("checked_out", loan.checked_out_at,
+                                   mine ? "You checked this book out." : "#{name} checked this book out.")
+          # A direct lend is normally handed over on the spot,
+          # so its pickup is the checkout and stays unlisted.
+          # But a loan recorded earlier and only marked picked
+          # up later (a seeded loan, say) has a real second
+          # moment, and the timeline must show it: the pickup
+          # was recorded either way, and a timeline that hides
+          # it reads as if the button did nothing.
+          if loan.picked_up_at && loan.picked_up_at > loan.checked_out_at + 1.minute
+            events << timeline_event("picked_up", loan.picked_up_at,
+                                     mine ? "You picked it up." : "#{name} picked it up.")
+          end
+        end
+        events << timeline_event("due", loan.due_date, "Expected return")
+        if loan.returned_at
+          events << timeline_event("returned", loan.returned_at,
+                                   mine ? "You returned it." : "#{name} returned it.")
+        end
+      end
+      events.sort_by { |event| event["at"] }
+    end
+
+    def timeline_event(kind, at, label)
+      { "kind" => kind, "at" => at, "label" => label }
+    end
+
+    # The viewer's own live recommendations of this work, so
+    # the book page can say "you already recommended this to
+    # Sam" instead of keeping a sent history. A work matches
+    # the way copies do: same record, same ISBN, or same
+    # title and author. Declined recommendations fall away:
+    # a pass frees the book to be pressed on them again.
+    def my_recommendations_json(book)
+      return [] unless current_user
+
+      Recommendation.where(recommender_id: current_user.member_record_ids, status: %i[ pending accepted ])
+                    .includes(:book, :recipient).recent_first.limit(20).filter_map do |recommendation|
+        other = recommendation.book
+        same_work = other.id == book.id ||
+                    (other.isbn.present? && book.isbn.present? && other.isbn == book.isbn) ||
+                    (other.title.to_s.strip.downcase == book.title.to_s.strip.downcase &&
+                     other.author.to_s.strip.downcase == book.author.to_s.strip.downcase)
+        next unless same_work
+
+        { "id" => recommendation.id, "recipient_name" => recommendation.recipient.name, "status" => recommendation.status }
+      end
+    end
+
     # Only allow a list of trusted parameters through.
     def book_params
-      params.require(:book).permit(:title, :author, :description, :published_year, :available, :genre, :rating, :cover_url, :isbn, :edition)
+      params.require(:book).permit(:title, :author, :description, :published_year, :available, :genre, :rating, :cover_url, :isbn, :edition, :condition, :condition_note)
     end
 end

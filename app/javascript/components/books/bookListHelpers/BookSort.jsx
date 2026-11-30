@@ -5,7 +5,7 @@ function BookSort({ onSort, value }) {
     <select
       value={value}
       onChange={(e) => onSort(e.target.value)}
-      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-600 focus:border-transparent bg-white"
     >
       <option value="title">Title (A-Z)</option>
       <option value="author">Author (A-Z)</option>

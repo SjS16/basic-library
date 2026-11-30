@@ -33,6 +33,31 @@ class LoansController < ApplicationController
     render json: { error: "The email could not be sent. Mail may not be configured yet." }, status: :unprocessable_entity
   end
 
+  # POST /loans/:id/pickup.json — the book has physically
+  # changed hands. Approving a request checks it out on paper;
+  # this records the handover. Either side of the lend can
+  # mark it: the librarian handing it over, or the borrower
+  # who collected it. The due date does not move; it was set
+  # at approval, and the owner can still adjust it.
+  def pickup
+    loan = Loan.find(params[:id])
+    allowed = current_user &&
+              (current_user.owns_library?(loan.book.book_library) ||
+               current_user.member_record_ids.include?(loan.borrower_id))
+    unless allowed
+      return render json: { error: "Only the librarian or the borrower can mark a book as picked up." }, status: :forbidden
+    end
+    if loan.returned_at.present?
+      return render json: { error: "This book has already been returned." }, status: :unprocessable_entity
+    end
+    if loan.picked_up_at.present?
+      return render json: { error: "This book has already been picked up." }, status: :unprocessable_entity
+    end
+
+    loan.mark_picked_up!
+    render json: { id: loan.id, picked_up_at: loan.picked_up_at, due_date: loan.due_date }
+  end
+
   # PATCH /loans/:id.json — owner only. Moves a loan's due date (a
   # renewal, a favour, a correction). Changing the date clears the
   # reminder stamps, so the day-before and day-due emails are
@@ -63,6 +88,6 @@ class LoansController < ApplicationController
   end
 
   def member_email_for(borrower)
-    User.find_by(borrower_id: borrower.id)&.email_address.presence || borrower.email.presence
+    borrower.user&.email_address.presence || borrower.account&.email_address.presence || borrower.email.presence
   end
 end

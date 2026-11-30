@@ -1,7 +1,9 @@
 class BorrowersController < ApplicationController
-  before_action :set_borrower, only: [ :show, :edit, :update, :destroy, :checkout_book, :return_book, :reading_list_export ]
+  before_action :set_borrower, only: [ :show, :edit, :update, :destroy, :checkout_book, :return_book, :reading_list_export, :promote ]
+  before_action :require_owner, only: [ :promote ]
   before_action :require_current_library_owner, only: [ :index, :new, :create, :name_check ]
-  before_action :require_borrower_library_owner, only: [ :edit, :update, :destroy, :checkout_book, :return_book ]
+  before_action :require_borrower_library_owner, only: [ :edit, :update, :destroy, :checkout_book ]
+  before_action :require_borrower_library_owner_for_return, only: [ :return_book ]
   before_action :require_owner_or_self, only: [ :show ]
 
   # GET /borrowers or /borrowers.json
@@ -141,6 +143,9 @@ class BorrowersController < ApplicationController
     loan = @borrower.loans.build(
       book: book,
       checked_out_at: Time.current,
+      # A direct lend is handed over on the spot: the
+      # checkout and the pickup are the same moment.
+      picked_up_at: Time.current,
       due_date: 2.weeks.from_now
     )
 
@@ -170,10 +175,29 @@ class BorrowersController < ApplicationController
     end
   end
 
+  # POST /borrowers/1/promote.json — app owner only: this
+  # member's account becomes a librarian, with a library of
+  # its own. Effective immediately; there is no invite round
+  # trip. The member keeps this record and their place here.
+  def promote
+    account = @borrower.user
+    unless account
+      return render json: { error: "This member has no account to promote. Librarians need an account." }, status: :unprocessable_entity
+    end
+
+    if account.owned_library.present?
+      return render json: { error: "#{account.name} already runs a library." }, status: :unprocessable_entity
+    end
+
+    library = BookLibrary.create!(name: "#{account.name.presence || account.email_address.split('@').first}'s Library", owner: account)
+    render json: { library_id: library.id, library_name: library.name }, status: :created
+  end
+
   private
 
   def require_owner_or_self
-    return if current_user&.owns?(@borrower.book_library) || current_user&.borrower == @borrower
+    return if current_user&.owns_library?(@borrower.book_library) ||
+              (current_user && (@borrower.user_id == current_user.id || current_user.borrower == @borrower))
 
     redirect_to root_path, alert: "You can only view your own borrower page."
   end
@@ -182,6 +206,15 @@ class BorrowersController < ApplicationController
   # requires owning the library that member belongs to.
   def require_borrower_library_owner
     require_owner_of(@borrower.book_library)
+  end
+
+  # Recording a return is the one management act that stays
+  # open while a library is suspended: books coming back
+  # should never have to wait, or read as late.
+  def require_borrower_library_owner_for_return
+    return if current_user.present? && @borrower.book_library&.owner_id == current_user.id
+
+    redirect_to root_path, alert: "That part of the library is for its owner only."
   end
 
   def set_borrower
