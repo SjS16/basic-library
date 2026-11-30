@@ -34,6 +34,19 @@ class Borrower < ApplicationRecord
     loans.where(returned_at: nil)
   end
 
+  # Loans that have come back, newest return first: the
+  # member's borrowing history.
+  def past_loans
+    loans.where.not(returned_at: nil).order(returned_at: :desc)
+  end
+
+  # The name of the library this record's account runs, if
+  # it runs one. The member page's librarian card reads it
+  # so it never offers someone a second library.
+  def account_library_name
+    user&.owned_library&.name
+  end
+
   def checked_out_books
     books.joins(:loans).where(loans: { returned_at: nil })
   end

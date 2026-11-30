@@ -108,4 +108,21 @@ class BorrowersControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :no_content
   end
+
+  test "show json carries past loans and the account's library name" do
+    get borrower_url(@borrower), as: :json
+    assert_response :success
+
+    json_response = JSON.parse(response.body)
+    past_titles = json_response["past_loans"].map { |loan| loan.dig("book", "title") }
+    assert_includes past_titles, books(:another_available_book).title
+    current_ids = json_response["current_loans"].map { |loan| loan["id"] }
+    past_ids = json_response["past_loans"].map { |loan| loan["id"] }
+    assert_empty current_ids & past_ids
+    assert_nil json_response["account_library_name"]
+
+    @borrower.update!(user: @owner)
+    get borrower_url(@borrower), as: :json
+    assert_equal book_libraries(:main).name, JSON.parse(response.body)["account_library_name"]
+  end
 end

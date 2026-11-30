@@ -25,12 +25,15 @@ class BorrowersController < ApplicationController
             current_loans: {
               include: :book
             },
+            past_loans: {
+              include: :book
+            },
             reading_statuses: {
               include: :book,
               methods: [ :recommended_by_name, :recommendation_note, :accessible_copies ]
             }
           },
-          methods: [ :standing_status, :standing_color, :overdue_books_count ]
+          methods: [ :standing_status, :standing_color, :overdue_books_count, :account_library_name ]
         )
       }
     end

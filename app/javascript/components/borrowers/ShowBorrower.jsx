@@ -7,6 +7,7 @@ import ReadingList from "./ReadingList";
 function ShowBorrower() {
   const [borrower, setBorrower] = useState(null);
   const [currentLoans, setCurrentLoans] = useState([]);
+  const [pastLoans, setPastLoans] = useState([]);
   const [readingStatuses, setReadingStatuses] = useState([]);
   const [allBooks, setAllBooks] = useState([]);
   const [borrowRequests, setBorrowRequests] = useState([]);
@@ -59,6 +60,7 @@ function ShowBorrower() {
         .then((data) => {
           setBorrower(data);
           setCurrentLoans(data.current_loans || []);
+          setPastLoans(data.past_loans || []);
           setReadingStatuses(data.reading_statuses || []);
         })
         .catch((err) => console.error("Error fetching borrower:", err));
@@ -197,47 +199,10 @@ function ShowBorrower() {
     return `${days} days`;
   };
 
-  // A request's story does not end at approval: once the
-  // book comes back, the request is finished business, and
-  // the card should say so instead of wearing "Approved"
-  // forever.
-  const requestState = (request) => {
-    if (request.status === "approved" && request.loan) {
-      return request.loan.returned_at ? "returned" : "out";
-    }
-    return request.status;
-  };
-
-  const requestStatusChip = (request) => {
-    const state = requestState(request);
-    const styles = {
-      pending: "bg-amber-100 text-amber-800",
-      out: "bg-green-100 text-green-800",
-      approved: "bg-green-100 text-green-800",
-      returned: "bg-gray-100 text-gray-600",
-      declined: "bg-red-100 text-red-800",
-      cancelled: "bg-gray-100 text-gray-600",
-    };
-    const labels = {
-      pending: "Pending",
-      out: "Out now",
-      approved: "Approved",
-      returned: "Returned",
-      declined: "Declined",
-      cancelled: "Cancelled",
-    };
-    return (
-      <span className={`px-2 py-1 rounded text-xs font-semibold flex-shrink-0 ${styles[state] || styles.cancelled}`}>
-        {labels[state] || state}
-      </span>
-    );
-  };
-
-  const stateRank = { pending: 0, out: 1, approved: 2, returned: 2, declined: 3, cancelled: 3 };
-  const sortedBorrowRequests = [...borrowRequests].sort(
-    (a, b) => (stateRank[requestState(a)] ?? 3) - (stateRank[requestState(b)] ?? 3)
-  );
-  const openRequestCount = borrowRequests.filter((r) => [ "pending", "out" ].includes(requestState(r))).length;
+  // On this page a request only matters while it is open:
+  // once it is approved it becomes a loan, and the loan
+  // sections tell the rest of the story.
+  const pendingRequests = borrowRequests.filter((r) => r.status === "pending");
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6">
@@ -299,9 +264,11 @@ function ShowBorrower() {
               <span className="font-semibold">Librarian:</span>{" "}
               {promoteDone
                 ? `${borrower.name} now runs ${promoteDone}.`
-                : "Make this member a librarian with a library of their own. It takes effect straight away, and they keep their membership here."}
+                : borrower.account_library_name
+                  ? `${borrower.name} already runs ${borrower.account_library_name}.`
+                  : "Make this member a librarian with a library of their own. It takes effect straight away, and they keep their membership here."}
             </p>
-            {!promoteDone && (
+            {!promoteDone && !borrower.account_library_name && (
               <button
                 onClick={handlePromote}
                 disabled={promoting}
@@ -316,6 +283,47 @@ function ShowBorrower() {
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6">
+        {/* Open Requests */}
+        {isOwner && (
+          <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
+            <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
+              Open Requests ({pendingRequests.length})
+            </h2>
+            {pendingRequests.length === 0 ? (
+              <p className="text-sm sm:text-base text-gray-500 text-center py-6 sm:py-8">No requests waiting on you</p>
+            ) : (
+              <div className="space-y-2">
+                {pendingRequests.map((request) => (
+                  <div key={request.id} className="flex items-center justify-between gap-2 p-3 border border-gray-200 rounded-lg">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm sm:text-base font-medium truncate">
+                        {request.book ? (
+                          <Link to={`/books/${request.book.id}`} className="hover:text-amber-800 hover:underline">
+                            {request.book.title}
+                          </Link>
+                        ) : (
+                          "A book"
+                        )}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        Asked {new Date(request.created_at).toLocaleDateString()} · waiting {waitingLabel(request.created_at)}
+                      </p>
+                    </div>
+                    <span className="px-2 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-800 flex-shrink-0">
+                      Pending
+                    </span>
+                  </div>
+                ))}
+                <p className="text-sm pt-1">
+                  <Link to="/requests" className="text-amber-800 underline hover:text-amber-900">
+                    Review on the Requests page →
+                  </Link>
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Current Loans */}
         <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
           <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
@@ -406,49 +414,6 @@ function ShowBorrower() {
           )}
         </div>
 
-        {isOwner && (
-          <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
-            <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
-              Borrow Requests ({openRequestCount === borrowRequests.length ? borrowRequests.length : `${openRequestCount} open`})
-            </h2>
-            {borrowRequests.length === 0 ? (
-              <p className="text-sm sm:text-base text-gray-500 text-center py-6 sm:py-8">No requests yet</p>
-            ) : (
-              <div className="space-y-2">
-                {sortedBorrowRequests.map((request) => (
-                  <div key={request.id} className={`flex items-center justify-between gap-2 p-3 border border-gray-200 rounded-lg ${requestState(request) === "returned" ? "opacity-70" : ""}`}>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm sm:text-base font-medium truncate">
-                        {request.book ? (
-                          <Link to={`/books/${request.book.id}`} className="hover:text-amber-800 hover:underline">
-                            {request.book.title}
-                          </Link>
-                        ) : (
-                          "A book"
-                        )}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        Asked {new Date(request.created_at).toLocaleDateString()}
-                        {request.status === "pending" && ` · waiting ${waitingLabel(request.created_at)}`}
-                        {requestState(request) === "out" && request.loan?.due_date && ` · due ${new Date(request.loan.due_date).toLocaleDateString()}`}
-                        {requestState(request) === "returned" && request.loan?.returned_at && ` · returned ${new Date(request.loan.returned_at).toLocaleDateString()}`}
-                      </p>
-                    </div>
-                    {requestStatusChip(request)}
-                  </div>
-                ))}
-                {borrowRequests.some((r) => r.status === "pending") && (
-                  <p className="text-sm pt-1">
-                    <Link to="/requests" className="text-amber-800 underline hover:text-amber-900">
-                      Review pending requests →
-                    </Link>
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
         {waitingOn.length > 0 && (
           <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
             <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">Waiting On</h2>
@@ -475,6 +440,44 @@ function ShowBorrower() {
             </div>
           </div>
         )}
+
+        {/* Past Loans */}
+        <div className="bg-white rounded-lg shadow-lg p-4 sm:p-6">
+          <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4">
+            Past Loans ({pastLoans.length})
+          </h2>
+          {pastLoans.length === 0 ? (
+            <p className="text-sm sm:text-base text-gray-500 text-center py-6 sm:py-8">Nothing returned yet</p>
+          ) : (
+            <div className="space-y-2">
+              {pastLoans.map((loan) => {
+                const returnedLate = loan.due_date && new Date(loan.returned_at) > new Date(loan.due_date);
+                return (
+                  <div key={loan.id} className="flex items-center justify-between gap-2 p-3 border border-gray-200 rounded-lg">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm sm:text-base font-medium truncate">
+                        {loan.book ? (
+                          <Link to={`/books/${loan.book.id}`} className="hover:text-amber-800 hover:underline">
+                            {loan.book.title}
+                          </Link>
+                        ) : (
+                          "A book"
+                        )}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        Out {new Date(loan.checked_out_at).toLocaleDateString()} · Returned {new Date(loan.returned_at).toLocaleDateString()}
+                        {returnedLate && " · returned late"}
+                      </p>
+                    </div>
+                    <span className="px-2 py-1 rounded text-xs font-semibold bg-gray-100 text-gray-600 flex-shrink-0">
+                      Returned
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {/* Checkout happens where the book is: on its own page, from
             the Lend button on this member's to-be-read list, or by
