@@ -151,7 +151,7 @@ function EnrichBooks() {
           )}
 
           <p className="mt-4 text-sm">
-            <Link to="/books" className="text-amber-800 underline hover:text-amber-900">← Back to the catalogue</Link>
+            <Link to="/manage" className="text-amber-800 underline hover:text-amber-900">← Back to Manage</Link>
           </p>
         </>
       )}

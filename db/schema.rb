@@ -10,15 +10,15 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_250000) do
   create_table "book_libraries", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.integer "max_books"
-    t.integer "max_members"
     t.string "name", default: "My Library", null: false
     t.integer "owner_id"
-    t.datetime "suspended_at"
     t.datetime "updated_at", null: false
+    t.integer "max_books"
+    t.integer "max_members"
+    t.datetime "suspended_at"
     t.index ["owner_id"], name: "index_book_libraries_on_owner_id"
   end
 
@@ -26,8 +26,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
     t.string "author"
     t.boolean "available"
     t.integer "book_library_id"
-    t.string "condition"
-    t.string "condition_note"
     t.text "cover_url"
     t.datetime "created_at", null: false
     t.text "description"
@@ -39,6 +37,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
     t.integer "rating"
     t.string "title"
     t.datetime "updated_at", null: false
+    t.string "condition"
+    t.string "condition_note"
     t.index ["book_library_id"], name: "index_books_on_book_library_id"
     t.index ["isbn"], name: "index_books_on_isbn"
   end
@@ -71,6 +71,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
     t.datetime "created_at", null: false
     t.string "token", null: false
     t.datetime "updated_at", null: false
+    t.integer "book_library_id"
+    t.index ["book_library_id"], name: "index_invite_links_on_book_library_id"
     t.index ["token"], name: "index_invite_links_on_token", unique: true
   end
 
@@ -84,16 +86,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
 
   create_table "loans", force: :cascade do |t|
     t.integer "book_id", null: false
-    t.integer "borrow_request_id"
     t.integer "borrower_id", null: false
     t.datetime "checked_out_at", null: false
     t.datetime "created_at", null: false
     t.datetime "due_date", null: false
     t.datetime "due_soon_reminder_sent_at"
     t.datetime "due_today_reminder_sent_at"
-    t.datetime "picked_up_at"
     t.datetime "returned_at"
     t.datetime "updated_at", null: false
+    t.datetime "picked_up_at"
+    t.integer "borrow_request_id"
     t.index ["book_id", "returned_at"], name: "index_loans_on_book_id_and_returned_at"
     t.index ["book_id"], name: "index_loans_on_book_id"
     t.index ["borrow_request_id"], name: "index_loans_on_borrow_request_id"
@@ -136,10 +138,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
   end
 
   create_table "owner_invites", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.integer "status", default: 0, null: false
-    t.datetime "updated_at", null: false
     t.integer "user_id", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_owner_invites_on_user_id"
   end
 
@@ -210,6 +212,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_240000) do
   add_foreign_key "borrow_requests", "borrowers"
   add_foreign_key "borrowers", "book_libraries"
   add_foreign_key "borrowers", "users"
+  add_foreign_key "invite_links", "book_libraries"
   add_foreign_key "libraries", "users", column: "owner_id"
   add_foreign_key "loans", "books"
   add_foreign_key "loans", "borrow_requests"

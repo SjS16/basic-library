@@ -223,6 +223,48 @@ function ShowBook() {
     setCheckoutBusy(false);
   };
 
+  // Rating from the book page: tapping a star updates the
+  // viewer's own reading status on this copy. With no status
+  // yet, the first tap files the book on their Read shelf
+  // with that rating, the same as rating it from the
+  // Nightstand after marking it read.
+  const rateBook = async (n) => {
+    const status = book.my_reading_status;
+    try {
+      if (status) {
+        await fetch(`/borrowers/${status.borrower_id}/reading_statuses/${status.id}.json`, {
+          method: "PUT",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ reading_status: { rating: n } }),
+        });
+      } else if (book.my_borrower_record_id) {
+        await fetch(`/borrowers/${book.my_borrower_record_id}/reading_statuses.json`, {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ reading_status: { book_id: book.id, status: "read", rating: n } }),
+        });
+      }
+    } catch (err) {
+      // The refetch below shows what actually landed.
+    }
+    fetchBook();
+  };
+
+  const starRow = (value) => (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          onClick={() => rateBook(n)}
+          className="text-2xl leading-none text-amber-500 hover:scale-125 transition-transform"
+          aria-label={`Rate ${n} of 5`}
+        >
+          {value && n <= value ? "★" : "☆"}
+        </button>
+      ))}
+    </div>
+  );
+
   // Pickup is the handover itself, separate from approval:
   // either side of the lend can record it.
   const [pickupBusy, setPickupBusy] = useState(false);
@@ -246,14 +288,14 @@ function ShowBook() {
     setPickupBusy(false);
   };
 
-  // The book page is reached from My Shelves, the catalogue,
-  // member pages and requests, so its back button returns to
-  // wherever the reader actually came from. A fresh landing on
-  // this page (a shared link, a refresh) has no in-app history,
-  // so it falls back to the catalogue.
+  // The book page is reached from My Shelves, member pages
+  // and requests, so its back button returns to wherever the
+  // reader actually came from. A fresh landing on this page
+  // (a shared link, a refresh) has no in-app history, so it
+  // falls back to My Shelves.
   const handleBack = () => {
     if (window.history.state?.idx > 0) navigate(-1);
-    else navigate("/books");
+    else navigate("/shelves");
   };
 
   const selectedMember = members.find((m) => m.id === Number(selectedMemberId));
@@ -343,6 +385,29 @@ function ShowBook() {
                 label="Member rating"
                 value={`${"★".repeat(Math.round(book.member_rating.average))}${"☆".repeat(5 - Math.round(book.member_rating.average))} ${book.member_rating.average} (${book.member_rating.count} member${book.member_rating.count === 1 ? "" : "s"})`}
               />
+            )}
+            {currentUser && book.in_library && (book.my_reading_status || book.my_borrower_record_id) && (
+              <div>
+                <h2 className="text-xs sm:text-sm font-semibold text-gray-600 uppercase mb-1">
+                  Your rating
+                </h2>
+                {book.my_reading_status && book.my_reading_status.status !== "read" && !book.my_reading_status.rating ? (
+                  <p className="text-sm text-gray-600">
+                    {book.my_reading_status.status === "currently_reading"
+                      ? "You're reading this now. Your stars will be waiting here when you finish it."
+                      : "On your Want to Read list. Your stars will be waiting here once you've read it."}
+                  </p>
+                ) : (
+                  <>
+                    {starRow(book.my_reading_status?.rating)}
+                    {!book.my_reading_status && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        Tap a star to put it on your Read shelf with that rating.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             )}
 
             {book.library_suspended && viewerRunsLibrary && (

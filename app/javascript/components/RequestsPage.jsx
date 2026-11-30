@@ -12,6 +12,8 @@ function RequestsPage() {
   const isMember = !!currentUser?.borrower_id;
   const [requests, setRequests] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
+  const [myRequests, setMyRequests] = useState([]);
+  const [myJoins, setMyJoins] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState({});
   const [joinError, setJoinError] = useState("");
@@ -36,6 +38,8 @@ function RequestsPage() {
     ]).then(([borrowData, joinData]) => {
       setRequests(borrowData.borrow_requests || []);
       setJoinRequests(joinData.membership_requests || []);
+      setMyRequests(borrowData.my_borrow_requests || []);
+      setMyJoins(joinData.my_membership_requests || []);
       setLoading(false);
     });
   };
@@ -248,6 +252,8 @@ function RequestsPage() {
   const handled = requests.filter((r) => r.status !== "pending");
   const pendingJoins = joinRequests.filter((r) => r.status === "pending");
   const handledJoins = joinRequests.filter((r) => r.status !== "pending");
+  const myPending = myRequests.filter((r) => r.status === "pending");
+  const myHandled = myRequests.filter((r) => r.status !== "pending");
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -425,7 +431,87 @@ function RequestsPage() {
         </>
       )}
 
-      {isMember && !isOwner && (
+      {isOwner && isMember && (myPending.length > 0 || myHandled.length > 0) && (
+        <>
+          <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 mt-6 sm:mt-8">Your borrow requests</h2>
+          <p className="text-sm text-gray-600 mb-3 sm:mb-4">
+            Books you've asked to borrow from your friends' libraries.
+          </p>
+          {myPending.length > 0 && (
+            <div className="space-y-3 sm:space-y-4 mb-6 sm:mb-8">
+              {myPending.map((r) => (
+                <div key={r.id} className="bg-white rounded shadow p-4 sm:p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-base sm:text-lg truncate">{r.book.title}</p>
+                      <p className="text-sm text-gray-600 truncate">{r.book.author}</p>
+                      <p className="text-sm text-gray-500 mt-1">
+                        {r.book.book_library?.name ? `${r.book.book_library.name} · ` : ""}
+                        {new Date(r.created_at).toLocaleDateString()} · waiting {waitingLabel(r.created_at)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        onClick={() => act(r.id, "cancel")}
+                        className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded hover:bg-gray-50 text-sm font-medium"
+                      >
+                        Cancel request
+                      </button>
+                    </div>
+                  </div>
+                  {errors[r.id] && <p className="text-sm text-red-700 mt-2">{errors[r.id]}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+          {myHandled.length > 0 && (
+            <div className="space-y-2 sm:space-y-3 mb-6 sm:mb-8">
+              {myHandled.map((r) => (
+                <div
+                  key={r.id}
+                  className="bg-white rounded shadow p-3 sm:p-4 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">
+                      {r.book.title}
+                      <span className="text-gray-500 font-normal"> · {r.book.author}</span>
+                    </p>
+                    <p className="text-xs sm:text-sm text-gray-500">
+                      {r.book.book_library?.name ? `${r.book.book_library.name} · ` : ""}
+                      {new Date(r.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                  {statusChip(r.status)}
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {isOwner && myJoins.length > 0 && (
+        <>
+          <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 mt-6 sm:mt-8">Your join requests</h2>
+          <div className="space-y-2 sm:space-y-3 mb-6 sm:mb-8">
+            {myJoins.map((r) => (
+              <div
+                key={r.id}
+                className="bg-white rounded shadow p-3 sm:p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <p className="font-medium truncate">{r.book_library?.name || "A library"}</p>
+                  <p className="text-xs sm:text-sm text-gray-500">
+                    Asked {new Date(r.created_at).toLocaleDateString()}
+                  </p>
+                </div>
+                {statusChip(r.status)}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {isMember && (
         <>
         <h2 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-4 mt-6 sm:mt-8">Request a book by title</h2>
         <div className="bg-white rounded shadow p-4 sm:p-6">

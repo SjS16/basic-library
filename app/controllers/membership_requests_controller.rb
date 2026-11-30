@@ -5,6 +5,8 @@ class MembershipRequestsController < ApplicationController
 
   # GET /membership_requests — HTML loads the React app; JSON feeds it.
   # The owner sees everyone's join requests; an account sees its own.
+  # An owner who has also asked to join other libraries gets
+  # their own requests too, under my_membership_requests.
   def index
     respond_to do |format|
       format.html { render template: "home/index" }
@@ -14,7 +16,11 @@ class MembershipRequestsController < ApplicationController
         else
                      current_user.membership_requests.recent_first
         end
-        render json: { membership_requests: requests.map { |request| request_json(request) } }
+        mine = current_user ? current_user.membership_requests.recent_first : MembershipRequest.none
+        render json: {
+          membership_requests: requests.map { |request| request_json(request) },
+          my_membership_requests: mine.map { |request| request_json(request) }
+        }
       end
     end
   end
@@ -81,6 +87,9 @@ class MembershipRequestsController < ApplicationController
   end
 
   def request_json(request)
-    request.as_json(include: { user: { only: [ :id, :name, :email_address ] } })
+    request.as_json(include: {
+      user: { only: [ :id, :name, :email_address ] },
+      book_library: { only: [ :id, :name ] }
+    })
   end
 end

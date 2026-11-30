@@ -20,11 +20,12 @@ function EditBook() {
   const pageHeading = id ? "Edit Book" : "Add New Book";
 
   // Cancel returns to wherever the editor came from (the book's
-  // page, the catalogue, Manage). A fresh landing on this form
-  // falls back to the catalogue.
+  // page, My Shelves, Manage). A fresh landing on this form
+  // falls back to the book's page when editing, My Shelves
+  // when adding.
   const handleBack = () => {
     if (window.history.state?.idx > 0) navigate(-1);
-    else navigate("/books");
+    else navigate(id ? `/books/${id}` : "/shelves");
   };
 
   const [olSuggestion, setOlSuggestion] = useState(null);
@@ -175,7 +176,7 @@ function EditBook() {
       .then((data) => {
         alert(`Book ${book.id ? "updated" : "created"} successfully!`);
         const savedId = book.id || data.id;
-        navigate(savedId ? `/books/${savedId}` : "/books");
+        navigate(savedId ? `/books/${savedId}` : "/shelves");
       })
       .catch((err) => {
         console.error("Error saving book:", err);

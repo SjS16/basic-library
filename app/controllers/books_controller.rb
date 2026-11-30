@@ -62,6 +62,8 @@ class BooksController < ApplicationController
           "library_owned_by_current_user" => current_user&.owns_library?(@book.book_library) || false,
           "library_suspended" => @book.book_library&.suspended? || false,
           "my_request" => my_request_json(@book),
+          "my_reading_status" => my_reading_status_json(@book),
+          "my_borrower_record_id" => current_user&.borrower_for(@book.book_library)&.id,
           "owner_copies" => owner_copies_json(@book),
           "lending_timeline" => lending_timeline_json(@book),
           "my_recommendations" => my_recommendations_json(@book),
@@ -190,6 +192,20 @@ class BooksController < ApplicationController
       request&.as_json(only: [ :id, :status ])
     end
 
+    # The signed-in account's own reading status on this exact
+    # copy, whichever of its member records holds it, so the
+    # book page can show their rating and let them change it
+    # right there instead of sending them to the Nightstand.
+    def my_reading_status_json(book)
+      return nil unless current_user
+
+      status = ReadingStatus.where(borrower_id: current_user.member_record_ids, book_id: book.id).first
+      return nil unless status
+
+      { "id" => status.id, "borrower_id" => status.borrower_id,
+        "status" => status.status, "rating" => status.rating }
+    end
+
     # Friends who own this book: every other copy of the same
     # work held by a different librarian in a library the
     # signed-in account can reach. A work matches by ISBN when
@@ -210,10 +226,13 @@ class BooksController < ApplicationController
         next if owner.nil? || owner.id == current_user.id
 
         loan = copy.current_loan
-        status = if loan then "borrowed"
-                 elsif copy.available then "available"
-                 else "checked_out"
-                 end
+        status = if loan
+          "borrowed"
+        elsif copy.available
+          "available"
+        else
+          "checked_out"
+        end
         {
           "book_id" => copy.id,
           "owner_id" => owner.id,

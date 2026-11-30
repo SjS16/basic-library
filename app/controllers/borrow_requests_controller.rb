@@ -5,7 +5,10 @@ class BorrowRequestsController < ApplicationController
   # GET /borrow_requests — HTML loads the React app; JSON feeds it.
   # The owner of the library in play sees its requests (this is
   # their notification queue); a member sees their own requests
-  # across every library they belong to.
+  # across every library they belong to. An account that is
+  # both gets the queue AND their own requests, under
+  # my_borrow_requests, so the Requests page can show both
+  # sides of their life.
   def index
     respond_to do |format|
       format.html { render template: "home/index" }
@@ -17,7 +20,10 @@ class BorrowRequestsController < ApplicationController
         else
                      BorrowRequest.none
         end
-        render json: { borrow_requests: requests.map { |request| request_json(request) } }
+        render json: {
+          borrow_requests: requests.map { |request| request_json(request) },
+          my_borrow_requests: my_requests.map { |request| request_json(request) }
+        }
       end
     end
   end
@@ -107,10 +113,24 @@ class BorrowRequestsController < ApplicationController
     params.require(:borrow_request).permit(:book_id)
   end
 
+  # The signed-in account's own requests, across every member
+  # record they hold, minus any aimed at a library they own
+  # themselves (those are the queue's business, not theirs).
+  def my_requests
+    return BorrowRequest.none unless current_user
+
+    scope = BorrowRequest.where(borrower_id: current_user.member_record_ids).includes(:book).recent_first
+    if (owned = current_user.owned_library)
+      scope = scope.joins(:book).where.not(books: { book_library_id: owned.id })
+    end
+    scope
+  end
+
   def request_json(request)
     request.as_json(include: {
       borrower: { only: [ :id, :name ], methods: [ :overdue_books_count ] },
-      book: { only: [ :id, :title, :author, :available, :in_library ] }
+      book: { only: [ :id, :title, :author, :available, :in_library ],
+              include: { book_library: { only: [ :id, :name ] } } }
     })
   end
 end

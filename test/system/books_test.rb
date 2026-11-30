@@ -32,10 +32,21 @@ class BooksTest < ApplicationSystemTestCase
   # page with the React shell proves the sign-in worked, since the
   # sign-in page itself deliberately has no #react-root.
   def sign_in_via_form(user)
-    visit new_session_path
-    fill_in "Email address", with: user.email_address
-    fill_in "Password", with: "password"
-    click_on "Sign in"
-    assert_selector "#react-root", wait: 10
+    # Two attempts from a fresh visit each time. Run alone,
+    # each test signs in cleanly; run together, the form
+    # fill intermittently lands half-done (the failure
+    # screenshot showed the email filled, the password box
+    # empty, and the browser still on the sign-in page when
+    # the wait ran out). A fresh second attempt cannot carry
+    # a half-filled form over, and if sign-in is genuinely
+    # broken the final assert still fails the test.
+    2.times do
+      visit new_session_path
+      fill_in "Email address", with: user.email_address
+      fill_in "Password", with: "password"
+      click_on "Sign in"
+      return if page.has_selector?("#react-root", wait: 10)
+    end
+    assert_selector "#react-root"
   end
 end

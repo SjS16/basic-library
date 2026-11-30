@@ -4,7 +4,6 @@ import "./stylesheets/application.tailwind.css";
 import NavBar from "./components/NavBar";
 import NotificationsBanner from "./components/NotificationsBanner";
 import Home from "./components/Home";
-import BooksList from "./components/books/BooksList";
 import ShowBook from "./components/books/ShowBook";
 import EditBook from "./components/books/EditBook";
 import ImportBooks from "./components/books/ImportBooks";
@@ -65,7 +64,10 @@ function App() {
         <NotificationsBanner />
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/books" element={<BooksList />} />
+          {/* The old Catalogue page is retired: My Shelves is
+              the browse view now. Old /books links and
+              bookmarks land there instead. */}
+          <Route path="/books" element={<Navigate to="/shelves" replace />} />
           <Route path="/books/:id" element={<ShowBook />} />
           <Route path="/books/:id/edit" element={<OwnerOnly><EditBook /></OwnerOnly>} />
           <Route path="/books/new" element={<OwnerOnly><EditBook /></OwnerOnly>} />
