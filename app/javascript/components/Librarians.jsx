@@ -15,6 +15,7 @@ function formatDate(value) {
 
 export default function Librarians() {
   const [libraries, setLibraries] = useState([]);
+  const [peopleCount, setPeopleCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [invites, setInvites] = useState([]);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -29,6 +30,7 @@ export default function Librarians() {
       .then((data) => {
         const list = data.libraries || [];
         setLibraries(list);
+        setPeopleCount(data.people_count || 0);
         setCaps(
           Object.fromEntries(
             list.map((l) => [
@@ -201,7 +203,7 @@ export default function Librarians() {
 
       {loaded && (
         <>
-          <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
             <div className="bg-white rounded shadow p-4 text-center">
               <div className="text-3xl font-bold text-amber-950">{libraries.length}</div>
               <div className="text-xs sm:text-sm text-gray-500">{libraries.length === 1 ? "library" : "libraries"}</div>
@@ -211,8 +213,12 @@ export default function Librarians() {
               <div className="text-xs sm:text-sm text-gray-500">books in all</div>
             </div>
             <div className="bg-white rounded shadow p-4 text-center">
+              <div className="text-3xl font-bold text-amber-950">{peopleCount}</div>
+              <div className="text-xs sm:text-sm text-gray-500">{peopleCount === 1 ? "person" : "people"}</div>
+            </div>
+            <div className="bg-white rounded shadow p-4 text-center">
               <div className="text-3xl font-bold text-amber-950">{totalMembers}</div>
-              <div className="text-xs sm:text-sm text-gray-500">members in all</div>
+              <div className="text-xs sm:text-sm text-gray-500">memberships in all</div>
             </div>
           </div>
 

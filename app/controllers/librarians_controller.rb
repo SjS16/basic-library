@@ -11,7 +11,7 @@ class LibrariansController < ApplicationController
       format.html { render template: "home/index" }
       format.json do
         libraries = BookLibrary.includes(:owner).order(:name)
-        render json: { libraries: libraries.map { |library| library_json(library) } }
+        render json: { libraries: libraries.map { |library| library_json(library) }, people_count: people_count }
       end
     end
   end
@@ -51,6 +51,17 @@ class LibrariansController < ApplicationController
   end
 
   private
+
+  # How many distinct people hold a member record anywhere:
+  # one per account, plus one per unclaimed record (each is
+  # a person no account has claimed yet). The sum of the
+  # libraries' own member counts is a different number, the
+  # memberships total, and the page labels it as such: one
+  # person in two libraries is two memberships, not a
+  # duplicate.
+  def people_count
+    Borrower.where.not(user_id: nil).distinct.count(:user_id) + Borrower.where(user_id: nil).count
+  end
 
   def library_params
     params.require(:book_library).permit(:max_books, :max_members)
