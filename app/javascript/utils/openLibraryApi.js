@@ -1,3 +1,39 @@
+// Open Library has no genre field; what it has is subjects,
+// and genre hides inside them ("Science fiction", "Time
+// travel", "France"). suggestGenre scans a subject list
+// against this standard list, most specific first, and
+// returns the first genre that matches, or "" when none do.
+// A fixed list keeps the Shelves genre filter tidy instead
+// of sprouting near-duplicates like "Sci-Fi" and "scifi".
+const GENRE_MATCHES = [
+  ["Historical Fiction", ["historical fiction"]],
+  ["Science Fiction", ["science fiction", "sci-fi", "sci fi"]],
+  ["Fantasy", ["fantasy"]],
+  ["Mystery & Crime", ["mystery", "detective", "crime", "murder"]],
+  ["Thriller", ["thriller", "suspense"]],
+  ["Horror", ["horror", "ghost stories"]],
+  ["Romance", ["romance", "love stories"]],
+  ["Young Adult", ["young adult", "juvenile fiction"]],
+  ["Children's", ["children's books", "picture books", "juvenile literature"]],
+  ["Comics & Graphic Novels", ["graphic novels", "comics", "comic books"]],
+  ["Poetry", ["poetry", "poems"]],
+  ["Biography & Memoir", ["biography", "autobiography", "memoirs"]],
+  ["History", ["history"]],
+  ["Science & Nature", ["science", "nature", "animals"]],
+  ["Cooking", ["cooking", "cookbooks", "food"]],
+  ["Self-Help", ["self-help", "personal growth", "self improvement"]],
+  ["Fiction", ["fiction"]],
+];
+
+export function suggestGenre(subjects) {
+  const texts = (subjects || []).map((s) => String(s).toLowerCase());
+  if (texts.length === 0) return "";
+  for (const [genre, aliases] of GENRE_MATCHES) {
+    if (aliases.some((alias) => texts.some((t) => t.includes(alias)))) return genre;
+  }
+  return "";
+}
+
 export async function fetchBookDetails(result) {
   const coverUrl = result.cover_i
     ? `https://covers.openlibrary.org/b/id/${result.cover_i}-L.jpg`
@@ -25,7 +61,7 @@ export async function fetchBookDetails(result) {
     published_year: result.first_publish_year || "",
     description: description || "",
     cover_url: coverUrl,
-    genre: result.subject?.[0] || "",
+    genre: suggestGenre(result.subject),
     isbn,
   };
 }
@@ -61,8 +97,10 @@ export async function fetchBookByISBN(isbn) {
     // Extract authors
     const authors = bookData.authors?.map(a => a.name).join(", ") || "";
 
-    // Extract genre/subjects
-    const genre = bookData.subjects?.map(s => s.name).slice(0, 3).join(", ") || "";
+    // Extract a genre from the subjects: Open Library has
+    // no genre field, so its subjects are matched against
+    // the standard list (see suggestGenre).
+    const genre = suggestGenre(bookData.subjects?.map(s => s.name));
 
     return {
       title: bookData.title || "",

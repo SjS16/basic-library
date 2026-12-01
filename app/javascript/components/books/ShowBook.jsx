@@ -86,6 +86,38 @@ function ShowBook() {
     fetchMyRequests();
   };
 
+  // Owner decisions on this book's pending requests, made in
+  // place: approving lends the book on the spot, and the
+  // refreshed payload shows the loan in the timeline below.
+  const [pendingBusy, setPendingBusy] = useState(false);
+  const [pendingError, setPendingError] = useState("");
+
+  const actOnPendingRequest = async (requestId, action) => {
+    setPendingError("");
+    setPendingBusy(true);
+    try {
+      const res = await fetch(`/borrow_requests/${requestId}/${action}.json`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) setPendingError(data.error || "Could not save that decision.");
+    } catch (err) {
+      setPendingError("Could not save that decision.");
+    }
+    setPendingBusy(false);
+    fetchBook();
+  };
+
+  const askedLabel = (createdAt) => {
+    if (!createdAt) return "";
+    const asked = new Date(createdAt);
+    const days = Math.max(0, Math.floor((Date.now() - asked.getTime()) / 86400000));
+    const date = asked.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    if (days <= 0) return `Asked ${date} · today`;
+    return `Asked ${date} · waiting ${days} ${days === 1 ? "day" : "days"}`;
+  };
+
   // Owner lending, straight from the book page: pick an existing
   // member, or quick-add someone by name only (no account needed).
   const [members, setMembers] = useState([]);
@@ -482,8 +514,8 @@ function ShowBook() {
             )}
           </div>
 
-          {/* Borrow request panel (members only; the owner manages
-              requests from the Requests page) */}
+          {/* Borrow request panel (members only; owners decide
+              requests in the section further down this page) */}
           {book.id && !book.in_library && (
             <div className="mt-6 sm:mt-8 p-4 bg-gray-50 border border-gray-200 rounded">
               <p className="text-sm sm:text-base text-gray-700">
@@ -546,6 +578,60 @@ function ShowBook() {
                   </p>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Pending requests for this book, decidable in place:
+              approving checks the book out to the member on the
+              spot, exactly as it does from the Requests page. */}
+          {book.id && book.in_library && isOwner && book.pending_requests?.length > 0 && (
+            <div className="mt-6 sm:mt-8 pt-4 sm:pt-6 border-t">
+              <h2 className="text-lg font-bold mb-3">Requests for this book</h2>
+              <div className="space-y-3">
+                {book.pending_requests.map((request) => (
+                  <div key={request.id} className="p-3 sm:p-4 bg-amber-50 border border-amber-200 rounded">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <p className="text-sm sm:text-base text-amber-950">
+                          <Link to={`/borrowers/${request.borrower.id}`} className="font-semibold hover:underline">
+                            {request.borrower.name}
+                          </Link>{" "}
+                          asked to borrow this book
+                        </p>
+                        <p className="text-xs sm:text-sm text-amber-800 mt-0.5">{askedLabel(request.created_at)}</p>
+                        {request.borrower.overdue_books_count > 0 && (
+                          <p className="text-sm font-semibold text-red-700 mt-1">
+                            ⚠ {request.borrower.name} has {request.borrower.overdue_books_count}{" "}
+                            {request.borrower.overdue_books_count === 1 ? "book" : "books"} overdue right now. You can still lend to them.
+                          </p>
+                        )}
+                        {!book.available && (
+                          <p className="text-sm text-amber-800 mt-1">
+                            This book is currently checked out, so it cannot be lent until it comes back.
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => actOnPendingRequest(request.id, "approve")}
+                          disabled={pendingBusy}
+                          className="px-3 py-1.5 bg-amber-800 text-amber-50 rounded hover:bg-amber-900 text-sm font-medium disabled:opacity-50"
+                        >
+                          Approve &amp; lend
+                        </button>
+                        <button
+                          onClick={() => actOnPendingRequest(request.id, "decline")}
+                          disabled={pendingBusy}
+                          className="px-3 py-1.5 bg-white border border-amber-300 text-amber-900 rounded hover:bg-amber-100 text-sm font-medium disabled:opacity-50"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {pendingError && <p className="text-sm text-red-700 mt-2">{pendingError}</p>}
             </div>
           )}
 

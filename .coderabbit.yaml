@@ -1,0 +1,61 @@
+# CodeRabbit configuration for basic-library.
+# Schema: https://coderabbit.ai/integrations/schema.v2.json
+# The standards below are this project's own, written from
+# how it is actually built and what has bitten it before.
+language: "en-CA"
+reviews:
+  profile: "chill"
+  poem: false
+  high_level_summary: true
+  review_status: true
+  request_changes_workflow: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: "**"
+      instructions: >
+        This is a public repository. Flag any real person's name, email
+        address, or other personal data appearing in code, fixtures,
+        seeds, tests, or comments; test data must use invented people
+        only. Flag any secret, credential, API key, or connection
+        string, anywhere, including in comments and docs. Every
+        behaviour change should arrive with tests that cover it; if a
+        pull request changes behaviour without touching tests, ask why.
+        Pull request descriptions should explain why the change exists,
+        not only what it does.
+    - path: "db/migrate/**"
+      instructions: >
+        Migrations must be additive and backwards compatible: the code
+        currently deployed in production keeps running against the new
+        schema while a deploy is in flight, so no dropping or renaming
+        columns or tables in the same change that stops using them, and
+        new columns should be nullable or carry a default. Flag anything
+        that would break the previous release's code.
+    - path: "app/**"
+      instructions: >
+        Ruby code must be RuboCop clean and Brakeman clean. Do not
+        silence a linter or security warning without a comment in the
+        code explaining why it is safe. Watch for N+1 queries in
+        controllers that render JSON collections. Membership and
+        ownership checks are per library: a check that quietly uses the
+        signed-in account's primary member record instead of their
+        record in the relevant library is a bug in this codebase.
+    - path: "app/javascript/**"
+      instructions: >
+        Reuse the shared helpers instead of re-deriving them: book
+        covers come from components/BookCover.jsx and spine colours and
+        sizes from utils/bookSpine.js. Keep the warm amber palette
+        discipline; no blue or purple gradients or accents. Copy in the
+        UI should read like a person wrote it: plain words, no em
+        dashes.
+    - path: "test/**"
+      instructions: >
+        Fixtures and tests use invented people only, never the names or
+        emails of the real members of the production app. New tests
+        should assert behaviour a user or the API consumer can observe,
+        not implementation details.
+knowledge_base:
+  opt_out: false
+chat:
+  auto_reply: true

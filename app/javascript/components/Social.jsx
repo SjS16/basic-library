@@ -110,8 +110,8 @@ function Social() {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-4 sm:gap-6 items-start">
-        <div className="lg:col-span-2 space-y-4 sm:space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
+        <div className="lg:col-span-2 space-y-4 sm:space-y-6 min-w-0">
           {/* Recommendations waiting on you */}
           {data.recommendations?.length > 0 && (
             <Section title="💌 Recommended to you">
@@ -220,7 +220,7 @@ function Social() {
                       )}
                     </div>
                     {review.notes && (
-                      <p className="text-sm text-gray-700 italic mt-2 ml-13 sm:ml-14">“{review.notes}”</p>
+                      <p className="text-sm text-gray-700 italic mt-2 ml-13 sm:ml-14 break-words">“{review.notes}”</p>
                     )}
                   </div>
                 ))}
@@ -230,7 +230,7 @@ function Social() {
         </div>
 
         {/* Want to borrow, both directions */}
-        <div className="space-y-4 sm:space-y-6">
+        <div className="space-y-4 sm:space-y-6 min-w-0">
           <Section title="Your TBR">
             {data.your_wants.length === 0 ? (
               <Empty text="Nothing on your want list is sitting on a shelf right now. Books you want that a friend owns will gather here." />

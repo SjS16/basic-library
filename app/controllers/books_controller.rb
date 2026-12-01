@@ -62,6 +62,7 @@ class BooksController < ApplicationController
           "library_owned_by_current_user" => current_user&.owns_library?(@book.book_library) || false,
           "library_suspended" => @book.book_library&.suspended? || false,
           "my_request" => my_request_json(@book),
+          "pending_requests" => pending_requests_json(@book),
           "my_reading_status" => my_reading_status_json(@book),
           "my_borrower_record_id" => current_user&.borrower_for(@book.book_library)&.id,
           "owner_copies" => owner_copies_json(@book),
@@ -190,6 +191,26 @@ class BooksController < ApplicationController
                              .where(status: %i[ pending approved ])
                              .recent_first.first
       request&.as_json(only: [ :id, :status ])
+    end
+
+    # Pending borrow requests for this book, for its owner's
+    # eyes only: the book page offers approve and decline in
+    # place, so a request can be decided where it is read
+    # about instead of only from the Requests page.
+    def pending_requests_json(book)
+      return [] unless current_user&.owns?(book.book_library)
+
+      BorrowRequest.where(book_id: book.id).pending.recent_first.includes(:borrower).map do |request|
+        {
+          "id" => request.id,
+          "created_at" => request.created_at,
+          "borrower" => {
+            "id" => request.borrower.id,
+            "name" => request.borrower.name,
+            "overdue_books_count" => request.borrower.overdue_books_count
+          }
+        }
+      end
     end
 
     # The signed-in account's own reading status on this exact
